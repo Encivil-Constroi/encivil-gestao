@@ -1,6 +1,6 @@
 # Passagem de projeto — ENCIVIL Gestão
 
-Guia curto para quem continua o desenvolvimento (revisto em 2026-11-12). Lê isto primeiro; depois o `CLAUDE.md` (regras completas).
+Guia curto para quem continua o desenvolvimento (revisto em 2026-12-15). Lê isto primeiro; depois o `CLAUDE.md` (regras completas).
 Índice de toda a documentação: `docs/README.md`.
 
 ---
@@ -81,6 +81,9 @@ npm test             # todos os testes (frontend + base de dados)
 npm run build        # gera a versão de produção
 npm run check:edge && npm run test:edge   # Edge Functions
 ```
+
+> No Windows, abre o terminal em `C:\...` (C maiúsculo). Se a pasta vier como `c:\...` (ex.: Git Bash em `/c/...`),
+> o `npm test` falha em todos os ficheiros com "Vitest failed to find the runner": não é erro do código.
 
 O Git corre verificações sozinho: no commit (procura segredos e faz o typecheck) e no push (faz o build). **Nunca uses `--no-verify`.**
 
@@ -179,9 +182,12 @@ VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publis
 - Ligar o MFA obrigatório só depois de os aprovadores de combustível o registarem.
 - Decidir se o papel `armazem` pode fazer contagem de inventário.
 - Branches antigos já integrados em `main` (`checkup/2026-10-28`, `chore/tipos-checkup`, `design/polimento-2026-11`,
-  `feat/controlo-subempreitadas`, `seguranca-2026`, `seg-*`) podem ser apagados. Os `seg-*` e `seguranca-2026` estão abertos em
-  worktrees (`C:/wt/...`): primeiro `git worktree remove`, e só depois de confirmares que não há nada por guardar e que o
-  `node_modules` dessa pasta não é uma junção para o do projeto (apagá-la apagaria o verdadeiro).
+  `docs/atualizacao-2026-11`, `feat/controlo-subempreitadas`, `seguranca-2026`, `seg-*`) podem ser apagados. Os `seg-*` e
+  `seguranca-2026` estão abertos em worktrees (`C:/wt/...`), e há mais dois worktrees temporários de auditorias de obras
+  (`%TEMP%/encivil-obras-*`, sem branch): primeiro `git worktree remove`, e só depois de confirmares que não há nada por
+  guardar e que o `node_modules` dessa pasta não é uma junção para o do projeto (apagá-la apagaria o verdadeiro).
+- O Dependabot abre PRs de atualização (branches `dependabot/*` no GitHub). Rever e integrar um de cada vez, com o CI verde.
+  Uma subida do ESLint já trouxe regras novas que partiram o `npm run lint` (corrigido em 2026-12-15): corre sempre o lint.
 - O remote `antigo-vercel` é legado: **nunca dar push para lá**.
 
 ---

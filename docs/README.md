@@ -1,6 +1,6 @@
 # Índice da documentação — `docs/`
 
-Revisto em 2026-11-12. Uma linha por ficheiro ou subpasta: o que é e o estado.
+Revisto em 2026-12-15. Uma linha por ficheiro ou subpasta: o que é e o estado.
 Estados: **atual** (descreve o sistema de hoje) · **referência** (atual, mas de consulta pontual) ·
 **histórico** (registo de uma decisão, plano ou auditoria já feitos; não descreve o estado de hoje) ·
 **obsoleto** (substituído; manter só pelo valor histórico). Em caso de dúvida, **o código manda**.
@@ -21,7 +21,7 @@ Para começar: `PASSAGEM-DE-PROJETO.md` → `../CLAUDE.md` → doc do módulo.
 
 | Ficheiro | O que é | Estado |
 |---|---|---|
-| `PASSAGEM-DE-PROJETO.md` | Guia curto para quem continua o projeto (o `.pdf` é a mesma coisa impressa) | atual |
+| `PASSAGEM-DE-PROJETO.md` | Guia curto para quem continua o projeto (o `.pdf` é a versão impressa de 2026-11-12; em diferença, vale o `.md`) | atual |
 | `00-source-of-truth.md` | Verdade principal do produto (armazém e regras gerais) | atual |
 | `01-requisitos-funcionais.md` | Requisitos do MVP de stock (2026-06) | referência — só o MVP; módulos seguintes nos docs 15–20 |
 | `02-regras-de-negocio.md` | Regras de stock e movimentos (RN-*) | atual |

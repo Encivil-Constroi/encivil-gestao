@@ -40,7 +40,7 @@ async function todas<T>(secao: string, consulta: () => Consulta): Promise<T[]> {
       return { data: data as T[] | null, error }
     })
   } catch (e) {
-    throw new Error(`${secao}: ${(e as { message?: string }).message ?? String(e)}`)
+    throw new Error(`${secao}: ${(e as { message?: string }).message ?? String(e)}`, { cause: e })
   }
 }
 

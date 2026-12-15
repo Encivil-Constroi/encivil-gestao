@@ -123,7 +123,7 @@ async function juntarContactos(linhas: { id: string }[]): Promise<unknown[]> {
     contactos = await buscarTodas<{ id: string }>((de, ate) => db.rpc('colaboradores_contactos').order('id').range(de, ate))
   } catch (e) {
     const erro = e as { code?: string; message?: string }
-    if (!RPC_INEXISTENTE.has(erro.code ?? '')) throw new Error(erro.message ?? String(e))
+    if (!RPC_INEXISTENTE.has(erro.code ?? '')) throw new Error(erro.message ?? String(e), { cause: e })
     contactos = (await paginar('colaboradores', COLUNAS_CONTACTOS)) as { id: string }[]
   }
   const porId = new Map(contactos.map(c => [c.id, c]))
