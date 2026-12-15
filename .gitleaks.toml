@@ -12,4 +12,7 @@ regexes = [
   '''BEl62iUYgUivxIkv69yViEuiBIa[A-Za-z0-9_-]+''',
   # Placeholders do script Shelly (histórico de supabase/scripts/shelly-polo2.js): valores a substituir, não segredos
   '''SUBSTITUIR_[A-Z0-9_]+''',
+  # Falsos positivos em testes (valores exatos, não pastas): password fictícia e chave de cache do useAsync
+  '''Abcdefgh1234''',
+  '''obra-ultimos-relatorios-1''',
 ]
