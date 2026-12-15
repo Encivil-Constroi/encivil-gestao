@@ -3,6 +3,26 @@
 > 2026-10-06. Aparelho de bancada: `192.168.1.156` (Shelly Pro 3 `SPSW-003XE16EU`, firmware 2.0.1).
 > Desenho e decisões: `docs/superpowers/specs/2026-10-06-shelly-pro3-bomba-design.md`.
 
+## 0. Roteiro do dia da instalação (resumo; o detalhe está nas secções abaixo)
+
+O software (app, base de dados, Edge Function `pump-status`, script do relé) está pronto e testado: só falta o aparelho.
+O instalador fala com o Shelly pela **rede local do armazém**: tem de correr num computador ligado a essa rede.
+Quem estiver fora de Portugal faz os passos 1–2 à distância e os passos 3–5 por acesso remoto (ex.: AnyDesk) a um portátil
+ligado à rede do armazém, com Node, Git e este repositório.
+
+| # | Onde | O quê | Pronto quando |
+|---|---|---|---|
+| 1 | Qualquer lado | Confirmar o segredo `PUMP_POLO2_SECRET` (Supabase → Edge Functions → Secrets). Sem o valor guardado: gerar outro (§4) | Tem o valor num gestor de passwords |
+| 2 | SQL Editor (só leitura) | As 3 funções da bomba existem (SQL do §5, última consulta) | Aparecem `pump_poll`, `ligar_bomba`, `cancelar_autorizacao_bomba` |
+| 3 | Rede do armazém | `shelly-verificar.mjs` (§3), password no aparelho, cabo de rede | 0 erros |
+| 4 | Rede do armazém | `shelly-instalar.mjs --dry-run` e depois sem `--dry-run` (§4) | Instalador termina com OK; `pump_heartbeat.last_seen_at` < 10 s |
+| 5 | Bancada, sem bomba | Checklist de aceite (§5), com um pedido de teste | Todos os pontos marcados |
+| 6 | Quadro da bomba | Eletricista: teste de auto-retenção e ligação (§5b e `21b-…html`) | Bomba arranca pela app e para com «Terminei» |
+| 7 | App | Primeiro abastecimento real acompanhado | Pedido concluído com litros certos |
+
+Na app, o cartão da bomba (quem gere) e o ecrã do pedido (motorista) avisam quando o relé está **sem ligação ao sistema**:
+a bomba não liga pela app até a ligação voltar. A EMERGENZA e o seletor AUTO/MANUAL do quadro funcionam sempre.
+
 ## 1. Como funciona
 
 ```

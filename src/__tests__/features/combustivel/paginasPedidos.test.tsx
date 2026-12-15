@@ -15,7 +15,7 @@ const m = vi.hoisted(() => ({
     sessaoAtiva: boolean; bombaOcupada: boolean; bloqueioMotivo: string | null
     desligadaConfirmada?: boolean; motivoFim?: string | null; pumpActivatedAt?: string | null
   },
-  bombaGeral: null as null | { online: boolean; segundosSemContacto: number | null },
+  bombaGeral: null as null | { online: boolean; segundosSemContacto: number | null; nuncaComunicou?: boolean },
   autorizar: vi.fn(async (_id: string) => true),
   recusar: vi.fn(async (_id: string, _m: string | null) => true),
   cancelar: vi.fn(async (_id: string) => true),
@@ -153,6 +153,38 @@ describe('ecrã do pedido — motorista', () => {
     abrir('/abastecimento/pedido/p1')
     expect(screen.getByText('Depósito em manutenção')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /LIGAR BOMBA/ })).toBeDisabled()
+  })
+
+  it('relé da bomba sem internet: avisa antes de ligar, sem bloquear o botão', () => {
+    m.pedido = pedido({ estado: 'AUTORIZADO', contador_inicial: 1000 })
+    m.bombaGeral = { online: false, segundosSemContacto: 300 }
+    abrir('/abastecimento/pedido/p1')
+    expect(screen.getByText(/sem ligação ao sistema há 5 min/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /LIGAR BOMBA/ })).toBeEnabled()
+  })
+
+  it('relé da bomba sem internet enquanto liga: diz a causa em vez de mandar ver o quadro', () => {
+    m.pedido = pedido({ estado: 'AUTORIZADO', contador_inicial: 1000, bomba_ligada_em: new Date(Date.now() - 40_000).toISOString(),
+      pump_auth_expires_at: new Date(Date.now() + 60_000).toISOString() })
+    m.estadoBomba = { sessaoAtiva: false, bombaOcupada: false, bloqueioMotivo: null }
+    m.bombaGeral = { online: false, segundosSemContacto: 90 }
+    abrir('/abastecimento/pedido/p1')
+    expect(screen.getByText(/sem ligação ao sistema há 1 min/)).toBeInTheDocument()
+    expect(screen.queryByText(/Está a demorar mais do que o normal/)).not.toBeInTheDocument()
+  })
+
+  it('relé que nunca comunicou (ainda por instalar): avisa', () => {
+    m.pedido = pedido({ estado: 'AUTORIZADO', contador_inicial: 1000 })
+    m.bombaGeral = { online: false, segundosSemContacto: null, nuncaComunicou: true }
+    abrir('/abastecimento/pedido/p1')
+    expect(screen.getByText(/ainda não está ligado ao sistema/)).toBeInTheDocument()
+  })
+
+  it('relé online: sem aviso de ligação', () => {
+    m.pedido = pedido({ estado: 'AUTORIZADO', contador_inicial: 1000 })
+    m.bombaGeral = { online: true, segundosSemContacto: 3 }
+    abrir('/abastecimento/pedido/p1')
+    expect(screen.queryByText(/sem ligação ao sistema/)).not.toBeInTheDocument()
   })
 
   it('bomba a ligar e ocupada por outro: avisa que liga quando ficar livre', () => {

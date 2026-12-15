@@ -10,13 +10,15 @@
 //   «Run on startup». Consola: «[ENCIVIL] monitorização iniciada».
 //   (Manualmente: substituir os dois valores "SUBSTITUIR_…" no CONFIG.)
 //
-// LIGAÇÃO FÍSICA (eletricista — confirmar esquema interno do quadro):
-//   - Shelly: L e N a 230V; cabo de rede na porta LAN (preferível a Wi-Fi)
+// LIGAÇÃO FÍSICA (eletricista): tutorial completo em docs/21b-shelly-ligacao-bomba-polo2.html
+//   - Shelly: L e N a 230V em permanência (a montante do relé); cabo de rede na porta LAN
 //   - Canal 1 (bornes I1/O1) é um contacto seco — não fornece tensão
-//   - RECOMENDADO: I1/O1 em série no circuito de comando do contactor
-//     (linha de auto-retenção). Relé aberto = contactor cai = bomba para.
-//     A EMERGENZA e o sensor de nível (LIVELLO) continuam a atuar sozinhos.
-//   - NUNCA colocar o Shelly a jusante da EMERGENZA de forma a contorná-la.
+//   - ESQUEMA: I1/O1 em série na FASE que alimenta o quadro da bomba (a montante),
+//     com o botão I/O do quadro em «I». Relé aberto = quadro sem tensão = bomba parada.
+//     Só serve se a bomba arrancar sozinha ao repor a tensão (teste de auto-retenção
+//     do tutorial); se não arrancar, o eletricista escolhe outro esquema ANTES de instalar.
+//   - A EMERGENZA e o LIVELLO ficam a jusante e continuam a atuar sozinhos.
+//   - Seletor AUTO/MANUAL com chave em paralelo com o relé (a bomba nunca fica travada).
 //   - NÍVEL (opcional): entrada S1 em paralelo com a luz LIVELLO (230V).
 //
 // ESTADO SEGURO = RELÉ DESLIGADO. Camadas independentes (qualquer uma corta):

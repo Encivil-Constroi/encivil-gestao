@@ -93,7 +93,8 @@ function Execucao({ pedido: pedidoLido }: { pedido: PedidoRow }) {
   const fase = fasePedido(pedido, estadoBomba ? estadoBomba.sessaoAtiva : null, agora)
   // Leitura final só com o relé confirmado desligado; Shelly sem contacto (> 30 s) não bloqueia
   // (o dead-man do aparelho já cortou e o servidor aceita). Estado desconhecido: decide o servidor.
-  const { estado: bombaGeral } = useEstadoBomba(fase === 'CONTADOR_FINAL')
+  const { estado: bombaGeral } = useEstadoBomba(fase === 'LIGAR' || fase === 'A_LIGAR' || fase === 'CONTADOR_FINAL')
+  const releOffline = bombaGeral != null && !bombaGeral.online
   const shellySemContacto = bombaGeral != null && (bombaGeral.segundosSemContacto == null || bombaGeral.segundosSemContacto > 30)
   const semConfirmacao = fase === 'CONTADOR_FINAL' && estadoBomba != null && !estadoBomba.desligadaConfirmada && !shellySemContacto
   // Teto de 60 s: com a BD antiga a confirmação pode não chegar enquanto outro motorista abastece
@@ -191,6 +192,7 @@ function Execucao({ pedido: pedidoLido }: { pedido: PedidoRow }) {
           <Passos atual={2} />
           <p className="text-sm">Contador inicial: <strong className="tabular-nums">{formatarNumero(pedido.contador_inicial ?? 0)}</strong></p>
           {estadoBomba?.bloqueioMotivo && <Aviso tipo="erro">{estadoBomba.bloqueioMotivo}</Aviso>}
+          {releOffline && bombaGeral && <AvisoReleOffline estado={bombaGeral} />}
           <button type="button" onClick={() => ligar(pedido.id)} disabled={aLigar || !!estadoBomba?.bloqueioMotivo}
             className="w-full flex items-center justify-center gap-3 py-6 bg-success text-success-foreground rounded-2xl text-2xl font-extrabold tracking-wide shadow-lg active:scale-[0.98] transition-transform disabled:opacity-60">
             {aLigar ? <Loader2 className="w-7 h-7 animate-spin" aria-hidden="true" /> : <Power className="w-8 h-8" aria-hidden="true" />}
@@ -223,7 +225,8 @@ function Execucao({ pedido: pedidoLido }: { pedido: PedidoRow }) {
                 : 'Demora até 5 segundos.'}
             </p>
             {estadoBomba?.bloqueioMotivo && <Aviso tipo="erro">{estadoBomba.bloqueioMotivo}</Aviso>}
-            {pedido.bomba_ligada_em && agora - new Date(pedido.bomba_ligada_em).getTime() > 30_000 && !estadoBomba?.bombaOcupada && (
+            {releOffline && bombaGeral && <AvisoReleOffline estado={bombaGeral} />}
+            {!releOffline && pedido.bomba_ligada_em && agora - new Date(pedido.bomba_ligada_em).getTime() > 30_000 && !estadoBomba?.bombaOcupada && (
               <Aviso tipo="alerta">
                 Está a demorar mais do que o normal. Confirme que o quadro da bomba está ligado.
                 Se a bomba não arrancar, carregue no botão verde (I) do quadro ou fale com o responsável.
@@ -335,6 +338,22 @@ function ConcluirPeloMotorista({ pedido }: { pedido: PedidoRow }) {
       />
       {error && <Aviso tipo="erro">{error}</Aviso>}
     </Cartao>
+  )
+}
+
+// Sem isto, com o relé sem internet o motorista só via "confirme que o quadro está ligado" (causa errada).
+// Não bloqueia o botão: a autorização dura 5 min e liga assim que o relé voltar a comunicar.
+function AvisoReleOffline({ estado }: { estado: { segundosSemContacto: number | null; nuncaComunicou?: boolean } }) {
+  const seg = estado.segundosSemContacto
+  if (estado.nuncaComunicou || seg == null) {
+    return <Aviso tipo="erro">O relé da bomba ainda não está ligado ao sistema. A bomba não vai ligar pela app: fale com o responsável.</Aviso>
+  }
+  const ha = seg < 60 ? 'menos de 1 min' : textoDuracao(Math.floor(seg / 60))
+  return (
+    <Aviso tipo="erro">
+      O relé da bomba está sem ligação ao sistema há {ha} (internet do armazém ou relé desligado).
+      A bomba só liga quando a ligação voltar. Avise o responsável.
+    </Aviso>
   )
 }
 
