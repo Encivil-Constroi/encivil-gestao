@@ -22,6 +22,14 @@ DATA=$(date -u +%Y-%m-%dT%H%M)
 DUMP="$SAIDA/bd-$DATA.dump"
 mkdir -p "$SAIDA"
 
+# Sem isto, uma ligação recusada só aparecia como "snapshot" falhado e a causa ficava escondida no log.
+# Só a razão do erro (depois de "failed:") vai para a anotação, que é pública: nunca o URL.
+if ! ERRO_LIGACAO=$(psql "$DB_URL" -qAtc 'SELECT 1' 2>&1 >/dev/null); then
+  RAZAO=$(printf '%s\n' "$ERRO_LIGACAO" | head -n1 | sed -E 's/.*failed: //; s/"[^"]*"/(…)/g; s/ \([0-9a-fA-F.:]+\)//g')
+  echo "::error::Sem ligação à BD de origem: $RAZAO. Confirmar o secret SUPABASE_DB_URL: Session pooler (porta 5432, utilizador postgres.<ref>), password certa e com caracteres especiais codificados (ex.: @ → %40). Ver docs/22-seguranca-operacao.md §3."
+  exit 1
+fi
+
 coproc SNAP { psql "$DB_URL" -qAt -v ON_ERROR_STOP=1; }
 echo 'BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT pg_export_snapshot();' >&"${SNAP[1]}"
 read -r SNAPSHOT <&"${SNAP[0]}" || { echo "::error::Não foi possível abrir o snapshot na origem"; exit 1; }

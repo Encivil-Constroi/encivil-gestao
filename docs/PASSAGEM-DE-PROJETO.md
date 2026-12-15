@@ -78,12 +78,34 @@ npm run dev          # app em modo de desenvolvimento
 npm run typecheck    # tem de dar 0 erros
 npm run lint         # sem avisos (o CI também corre)
 npm test             # todos os testes (frontend + base de dados)
+npm test -- src/__tests__/features/frota   # só uma pasta ou ficheiro
 npm run build        # gera a versão de produção
 npm run check:edge && npm run test:edge   # Edge Functions
 ```
 
-> No Windows, abre o terminal em `C:\...` (C maiúsculo). Se a pasta vier como `c:\...` (ex.: Git Bash em `/c/...`),
-> o `npm test` falha em todos os ficheiros com "Vitest failed to find the runner": não é erro do código.
+> No Windows, usa sempre `npm test` (e não `npx vitest`): o `npm test` passa por `scripts/vitest.mjs`, que corrige a
+> pasta aberta como `c:\...` (Git Bash, VS Code). Com `npx vitest` direto, todos os ficheiros falham com
+> "Vitest failed to find the runner". Não é erro do código.
+
+### Trabalhar fora de Portugal (ex.: a partir do Brasil)
+
+A empresa e os utilizadores estão em Portugal; quem desenvolve pode estar noutro fuso. Já está tudo preparado:
+
+- **A app mostra sempre a hora de Lisboa**, seja qual for o fuso do computador (`src/app/lib/fusoLisboa.ts`, o primeiro
+  import de `main.tsx`). O que vês no teu ecrã é o mesmo que a equipa vê em Portugal.
+- **Horas escritas à mão são hora de Lisboa** (ex.: corrigir uma picagem): usa `instanteLisboa(dia, hora)` de
+  `src/app/lib/dataLisboa.ts`. Para "hoje", `hojeLisboa()`; para limites de um dia, `limitesDiaLisboa()`.
+  Nunca montar datas com `setHours`/`getDate` do relógio local nem `toISOString().slice(0, 10)`.
+- **Os testes correm na hora de Lisboa** em qualquer máquina. Para confirmar que nada depende do teu relógio, corre-os
+  no fuso de São Paulo (o CI também o faz):
+  ```sh
+  FUSO_TESTES=America/Sao_Paulo npm test        # Git Bash
+  $env:FUSO_TESTES='America/Sao_Paulo'; npm test # PowerShell (apaga depois com Remove-Item Env:FUSO_TESTES)
+  ```
+- **Publicar** (migrations no SQL Editor, deploy) é melhor fora do horário de trabalho **de Portugal**:
+  Lisboa está 3 h à frente de Brasília (4 h no verão europeu, de março a outubro).
+- O servidor (Supabase) trabalha em UTC; agendamentos `pg_cron` estão em UTC, não na tua hora.
+- Textos da app, erros e commits continuam em **português de Portugal** (ex.: "utilizador", "palavra-passe", "registo").
 
 O Git corre verificações sozinho: no commit (procura segredos e faz o typecheck) e no push (faz o build). **Nunca uses `--no-verify`.**
 
@@ -176,6 +198,10 @@ VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publis
 - Ideias para o futuro: `docs/melhorias-futuras.html` e `docs/12-plano-v3.md`.
 
 **Pendentes conhecidos:**
+- ⚠️ **Backup automático da BD nunca funcionou** (workflow "Backup BD", vermelho desde a criação; visto em 2026-12-15).
+  A ligação à BD falha: corrigir o secret `SUPABASE_DB_URL` no GitHub (Session pooler) seguindo `docs/22-seguranca-operacao.md` §3
+  e correr o workflow à mão até ficar verde. Até lá não há backup garantido (o plano gratuito do Supabase não faz backups
+  diários): fazer a exportação manual em **Backup** na app (`/backup`) e guardá-la fora do computador.
 - As migrations do checkup (`20261028*`) e as Edge Functions foram aplicadas em produção em 2026-10-29. Estado de cada
   migration de outubro e script para confirmar: `docs/22-seguranca-operacao.md`.
 - Faturas lançadas antes da correção do checkup (2026-10-28) podem ter o stock em dobro (duplo clique). Convém revê-las.

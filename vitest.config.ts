@@ -1,9 +1,9 @@
 import { defineConfig, configDefaults } from 'vitest/config'
 import path from 'path'
 
-// Os testes de datas assumem o fuso do produto; sem isto falham em máquinas fora de Portugal (o CI corre em UTC).
-process.env.TZ = 'Europe/Lisbon'
-
+// Os testes de datas assumem o fuso do produto (o CI corre em UTC; há quem trabalhe a partir do Brasil).
+// FUSO_TESTES=America/Sao_Paulo corre a suite noutro fuso, para apanhar código que dependa do relógio local.
+process.env.TZ = process.env.FUSO_TESTES || 'Europe/Lisbon'
 export default defineConfig({
   test: {
     environment: 'jsdom',

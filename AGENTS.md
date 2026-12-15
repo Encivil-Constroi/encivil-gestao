@@ -43,7 +43,7 @@ projeto prevalecem sobre as skills.
   `SeparadoresNav`, `FiltroChips`, `CampoSelect`, `EmptyState`, `Skeletons`, `ConfirmDialog` (detalhe em `CLAUDE.md` › Identidade visual)
 - Preservar todos os registos de `movimentos_stock` — nunca apagar
 - Validar stock antes de registar saída (bloquear se insuficiente)
-- Usar timezone `Europe/Lisbon` em todas as datas
+- Usar timezone `Europe/Lisbon` em todas as datas: a app mostra sempre a hora de Lisboa (`src/app/lib/fusoLisboa.ts`), mesmo para quem desenvolve fora de Portugal; hora escrita → `instanteLisboa`, "hoje" → `hojeLisboa` (`dataLisboa.ts`)
 - Atualizar a SPEC do módulo se alterar uma regra de negócio
 - Escrever código TypeScript com tipos explícitos
 
@@ -132,7 +132,7 @@ docs/
 ### Testes executados
 - T-MOV-03: saída maior que stock bloqueada ✅
 - T-MOV-01: entrada aumenta stock ✅
-- npm run typecheck (0 erros) · npm run lint · npm test · npm run build
+- npm run typecheck (0 erros) · npm run lint · npm test (no Windows sempre `npm test`, não `npx vitest`) · npm run build
 
 ### Riscos conhecidos
 - Nenhum identificado para esta alteração

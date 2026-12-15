@@ -81,7 +81,8 @@ Stack e arquitetura completas: `CLAUDE.md` e `ARCHITECTURE.md`.
   todas as migrations são aplicadas manualmente no SQL Editor do Dashboard, o
   que já causou divergências entre produção e o repositório (ver Etapa 3 de
   `docs/plano-seguranca-desempenho.md`)
-- **Backup do banco de dados:** automático e noturno por GitHub Actions desde a entrega "Segurança 2026" (workflow `backup-bd.yml`), mas só funciona depois de criados os secrets do GitHub (ver "GitHub" acima) — ver §5 e `docs/22-seguranca-operacao.md`
+- **Backup do banco de dados:** automático e noturno por GitHub Actions desde a entrega "Segurança 2026" (workflow `backup-bd.yml`), mas só funciona depois de criados os secrets do GitHub (ver "GitHub" acima) — ver §5 e `docs/22-seguranca-operacao.md`.
+  **Em 2026-12-15 nunca tinha passado** (ligação à BD recusada; rever o secret `SUPABASE_DB_URL`, doc 22 §3)
 - **Titulares/acesso hoje:** A CONFIRMAR
 - **Plano:** A CONFIRMAR se é Pro. O desenho de segurança assume Free (RPO 24 h via backup noturno; TOTP funciona no Free). O Pro acrescenta backups diários, PITR, senhas vazadas e timebox de sessão (`docs/22-seguranca-operacao.md` §8)
 - **Custo:** A CONFIRMAR

@@ -78,6 +78,13 @@ sem artefacto, e o GitHub avisa por e-mail.
 4. `SUPABASE_DB_URL`: Dashboard Supabase → Connect → **Session pooler** (IPv4, modo sessão), com a password da BD no URL. Os runners do GitHub não têm IPv6, por isso a ligação direta não serve; o modo transação também não serve.
 5. Correr o workflow à mão uma vez e confirmar o artefacto.
 
+**Job vermelho com "Sem ligação à BD de origem".** O script testa a ligação antes de tudo e escreve a razão na anotação do job
+(sem o URL). Causas habituais: `Network is unreachable` → o URL é a ligação direta (IPv6), usar o Session pooler;
+`password authentication failed` → password errada, ou com caracteres especiais por codificar no URL (`@`→`%40`, `#`→`%23`,
+`/`→`%2F`, `:`→`%3A`); `Tenant or user not found` → utilizador sem o sufixo `.<ref>` (`postgres.<ref>`). Corrigir o secret e
+correr "Backup BD" à mão (Actions → Backup BD → Run workflow). Em 2026-12-15 o job **nunca tinha passado** (68 execuções):
+confirmar o primeiro verde e registar a data aqui.
+
 **Restaurar.**
 1. Descarregar o artefacto e extrair o `.age`.
 2. Decifrar: `age -d -i encivil-backup.key -o bd.dump bd-<data>.dump.age`

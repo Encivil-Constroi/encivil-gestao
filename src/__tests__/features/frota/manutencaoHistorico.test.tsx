@@ -47,13 +47,13 @@ function linha(o: Partial<HistoricoManutencaoRow>): HistoricoManutencaoRow {
   return {
     id: 'm', veiculo_id: 'v1', veiculo_nome: 'Carrinha 1', identificacao: '00-AA-00', unidade_contador: 'km',
     item_id: null, item_rotulo: null, descricao: null, data: '2026-09-10', km_na_altura: null, custo: null,
-    oficina: null, observacoes: null, condutor_nome: null, registado_por: 'Carlos', registado_em: '2026-09-10T10:30:00',
+    oficina: null, observacoes: null, condutor_nome: null, registado_por: 'Carlos', registado_em: '2026-09-10T10:30:00+01:00',
     editado_por: null, editado_em: null, ...o,
   }
 }
 
 const oleoLinha = linha({ id: 'm1', item_id: 'i-oleo', item_rotulo: 'Óleo', km_na_altura: 120000, custo: 80, oficina: 'Polo 2',
-  editado_por: 'Ana', editado_em: '2026-09-11T09:00:00' })
+  editado_por: 'Ana', editado_em: '2026-09-11T09:00:00+01:00' })
 const luzLinha = linha({ id: 'm2', veiculo_id: 'v2', veiculo_nome: 'Grua', identificacao: '11-BB-11', unidade_contador: 'horas',
   descricao: 'Lâmpada do farol', custo: 12.5, data: '2026-09-12', km_na_altura: 800 })
 const outraNoMesmoDia = linha({ id: 'm3', item_id: 'i-oleo', item_rotulo: 'Óleo', custo: 20, observacoes: 'Filtro Mann' })
@@ -75,7 +75,7 @@ beforeEach(() => {
   mocks.dia = {
     manutencoes: [oleoLinha, outraNoMesmoDia],
     edicoes: [{
-      id: 'e1', manutencao_id: 'm1', editado_por: 'u', editado_por_nome: 'Ana', editado_em: '2026-09-11T09:00:00',
+      id: 'e1', manutencao_id: 'm1', editado_por: 'u', editado_por_nome: 'Ana', editado_em: '2026-09-11T09:00:00+01:00',
       antes: { item_id: 'i-oleo', descricao: null, data: '2026-09-10', km_na_altura: 110000, custo: 80, oficina: 'Polo 2', observacoes: null },
       depois: { item_id: 'i-oleo', descricao: null, data: '2026-09-10', km_na_altura: 120000, custo: 80, oficina: 'Polo 2', observacoes: null },
     }],

@@ -12,12 +12,10 @@ import { useObras } from '@/features/obras/hooks/useObras'
 import { usePicagensObra } from '../hooks/usePicagensDia'
 import { useValidarPicagem, useCorrigirHoraPicagem } from '../hooks/usePicar'
 import { invalidateCache } from '@/app/lib/useAsync'
+import { hojeLisboa, instanteLisboa } from '@/app/lib/dataLisboa'
 import type { Picagem, TipoPicagem, ResultadoPicagem } from '@/app/types'
 
-function todayISO(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+const todayISO = (): string => hojeLisboa()
 
 function addDays(iso: string, n: number): string {
   const d = new Date(iso + 'T12:00:00Z')
@@ -80,12 +78,9 @@ function CorrecaoHora({
     original.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })
   )
 
+  // A hora escrita é hora de Lisboa, mesmo num computador noutro fuso.
   function buildISO(): string {
-    const base = picagem.timestampDispositivo
-    const [h, m] = hora.split(':').map(Number)
-    const d = new Date(base)
-    d.setHours(h, m, 0, 0)
-    return d.toISOString()
+    return instanteLisboa(hojeLisboa(picagem.timestampDispositivo), hora)
   }
 
   return (

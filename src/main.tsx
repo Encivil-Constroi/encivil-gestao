@@ -1,3 +1,4 @@
+import "./app/lib/fusoLisboa.ts";
 import "./integrations/supabase/entradaUrl.ts";
 import { createRoot } from "react-dom/client";
 import { ToasterTema } from "./app/components/ToasterTema.tsx";

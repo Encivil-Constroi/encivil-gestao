@@ -105,6 +105,9 @@ const { mutate: salvar, loading } = useMutation(salvarFoo, 'Erro ao guardar', { 
   usam `buscarTodas((de, ate) => query.range(de, ate))` (`src/app/lib/buscarTodas.ts`), com ordem determinística (`id` a desempatar).
 - Datas: dia de hoje/limites do dia em Lisboa com `hojeLisboa`/`limitesDiaLisboa` (`dataLisboa.ts`); texto com `fmtDataExtensa`,
   `fmtMesAno`, `fmtQuantidade` (`format.ts`) — nunca `capitalize` do Tailwind em datas.
+- **Fuso**: a equipa de desenvolvimento pode estar fora de Portugal (Brasil). `src/app/lib/fusoLisboa.ts` (1.º import de `main.tsx`
+  e do setup dos testes) põe `Intl.DateTimeFormat`/`toLocale*String` sem `timeZone` em `Europe/Lisbon`. Hora escrita pelo utilizador
+  → `instanteLisboa(dia, hora)`; nunca `setHours`/`getDate` do relógio local nem `toISOString().slice(0, 10)` para "hoje".
 
 ## Identidade visual
 - Fonte dos tokens: `src/styles/theme.css`; guia: `docs/06-ux-ui.md`. Base neutra, preto oficial `#04090F`, azul de marca `#001C7D`, Geist/Geist Mono locais em `public/fonts/`.
@@ -149,12 +152,15 @@ const { mutate: salvar, loading } = useMutation(salvarFoo, 'Erro ao guardar', { 
 npm run dev           # Vite HMR (porta por defeito 5173)
 npm run typecheck     # tsc --noEmit — tem de dar 0 erros
 npm run lint          # eslint src --max-warnings=0 (corre no CI)
-npm test              # Vitest: src/__tests__ (jsdom) + supabase/tests/*.test.mjs (Postgres real em memória, PGlite)
+npm test              # Vitest (via scripts/vitest.mjs): src/__tests__ (jsdom) + supabase/tests/*.test.mjs (PGlite)
 npm run build         # bundle de produção
 npm run check:edge && npm run test:edge   # Edge Functions (Deno via npx)
-npx vitest run src/__tests__/features/frota        # um subconjunto de UI/serviços
-npx vitest run supabase/tests/frota.test.mjs       # um ficheiro de BD (~4 s; copia o mais parecido para um novo)
+npm test -- src/__tests__/features/frota           # um subconjunto de UI/serviços
+npm test -- supabase/tests/frota.test.mjs          # um ficheiro de BD (~4 s; copia o mais parecido para um novo)
+FUSO_TESTES=America/Sao_Paulo npm test            # mesma suite noutro fuso (o CI corre o frontend assim)
 ```
+No Windows, `npx vitest` direto com a pasta como `c:\…` (Git Bash, VS Code) falha em tudo ("failed to find the runner"):
+usar `npm test`, que normaliza a unidade. Os testes correm sempre em `Europe/Lisbon` (`vitest.config.ts`).
 Testes de BD: `supabase/tests/pg-harness.mjs` aplica **todas** as migrations por ordem sobre stubs de `auth`/`storage`; um
 novo módulo SQL traz o seu `*.test.mjs` (papéis, validações, imutabilidade, RLS); um erro SQL numa migration nova parte a
 suite toda. CI (`.github/workflows/ci.yml`, Node 24; o build usa variáveis fictícias, nada corre contra o Supabase real):

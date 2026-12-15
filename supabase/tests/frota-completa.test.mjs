@@ -354,7 +354,7 @@ describe('linha do tempo, histórico e entregas', () => {
     await entregar(admin, id, { obra, km: 6000 })
     const r = (await u(leitura, tx => tx.query(`SELECT * FROM public.frota_resumo_viaturas() WHERE id = $1`, [id]))).rows[0]
     expect(r).toMatchObject({ estado_operacional: 'EM_USO', condutor_nome: 'Rui', obra_nome: 'Moradia', marca: 'Ford', identificacao: 'LISTA-1' })
-    expect(String(r.data_fim_seguro)).toMatch(/2027/)
+    expect(new Date(r.data_fim_seguro).toISOString()).toMatch(/^2027-01-01/)
   })
 
   it('anónimo não vê a lista nem a linha do tempo', async () => {
