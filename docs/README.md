@@ -21,7 +21,7 @@ Para começar: `PASSAGEM-DE-PROJETO.md` → `../CLAUDE.md` → doc do módulo.
 
 | Ficheiro | O que é | Estado |
 |---|---|---|
-| `PASSAGEM-DE-PROJETO.md` | Guia curto para quem continua o projeto (o `.pdf` é a versão impressa de 2026-11-12; em diferença, vale o `.md`) | atual |
+| `PASSAGEM-DE-PROJETO.md` | Guia curto para quem continua o projeto (o `.pdf` é a mesma coisa impressa, gerada em 2026-12-15; em diferença, vale o `.md`) | atual |
 | `00-source-of-truth.md` | Verdade principal do produto (armazém e regras gerais) | atual |
 | `01-requisitos-funcionais.md` | Requisitos do MVP de stock (2026-06) | referência — só o MVP; módulos seguintes nos docs 15–20 |
 | `02-regras-de-negocio.md` | Regras de stock e movimentos (RN-*) | atual |
