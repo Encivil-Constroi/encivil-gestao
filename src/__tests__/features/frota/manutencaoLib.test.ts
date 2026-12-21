@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  TIPO_OUTRO, filtrarHistorico, agruparPorDia, totalCusto, diferencas, periodoMes, periodoAno, linhasExportacao, formatarLeitura,
+  TIPO_OUTRO, filtrarHistorico, periodoCustos, PERIODOS_CUSTOS, agruparPorDia, totalCusto, diferencas, periodoMes, periodoAno, linhasExportacao, formatarLeitura,
 } from '@/features/frota/lib/manutencao'
 import type { HistoricoManutencaoRow } from '@/features/frota/db'
 
@@ -42,9 +42,39 @@ describe('agruparPorDia e totais', () => {
 
 describe('períodos', () => {
   it('mês e ano até hoje', () => {
-    const hoje = new Date(2026, 8, 15)
+    const hoje = new Date('2026-09-15T12:00:00Z')
     expect(periodoMes(hoje)).toEqual({ desde: '2026-09-01', ate: '2026-09-15' })
     expect(periodoAno(hoje)).toEqual({ desde: '2026-01-01', ate: '2026-09-15' })
+  })
+
+  it('mês e ano contam pelo dia de Lisboa (virada do ano às 00:30 de Lisboa)', () => {
+    const hoje = new Date('2026-12-31T23:30:00Z') // 23:30 em Lisboa no inverno: ainda 31/12
+    expect(periodoAno(hoje)).toEqual({ desde: '2026-01-01', ate: '2026-12-31' })
+    const depois = new Date('2026-07-31T23:30:00Z') // 00:30 de 01/08 em Lisboa
+    expect(periodoMes(depois)).toEqual({ desde: '2026-08-01', ate: '2026-08-01' })
+  })
+})
+
+describe('periodoCustos', () => {
+  it('mês atual, mês anterior, ano e últimos 12 meses', () => {
+    expect(periodoCustos('MES', '2026-12-21')).toEqual({ desde: '2026-12-01', ate: '2026-12-21' })
+    expect(periodoCustos('MES_ANTERIOR', '2026-12-21')).toEqual({ desde: '2026-11-01', ate: '2026-11-30' })
+    expect(periodoCustos('ANO', '2026-12-21')).toEqual({ desde: '2026-01-01', ate: '2026-12-21' })
+    expect(periodoCustos('12_MESES', '2026-12-21')).toEqual({ desde: '2025-12-22', ate: '2026-12-21' })
+  })
+
+  it('mês anterior em janeiro é dezembro do ano anterior; fevereiro bissexto', () => {
+    expect(periodoCustos('MES_ANTERIOR', '2027-01-04')).toEqual({ desde: '2026-12-01', ate: '2026-12-31' })
+    expect(periodoCustos('MES_ANTERIOR', '2028-03-10')).toEqual({ desde: '2028-02-01', ate: '2028-02-29' })
+  })
+
+  it('12 meses a partir de 29/02 não inventa datas', () => {
+    expect(periodoCustos('12_MESES', '2028-02-29')).toEqual({ desde: '2027-03-01', ate: '2028-02-29' })
+  })
+
+  it('todas as opções têm rótulo', () => {
+    expect(PERIODOS_CUSTOS.map(p => p.valor)).toEqual(['MES', 'MES_ANTERIOR', 'ANO', '12_MESES'])
+    expect(PERIODOS_CUSTOS.every(p => p.rotulo.length > 0)).toBe(true)
   })
 })
 

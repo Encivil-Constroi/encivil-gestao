@@ -39,6 +39,10 @@ describe('RPCs da manutenção: nomes dos parâmetros iguais aos do SQL', () => 
     }), 'editar_manutencao'],
     ['listarHistorico', () => svc.listarHistorico({ veiculoId: 'v', desde: '2026-01-01', ate: '2026-12-31' }), 'frota_historico_manutencoes'],
     ['definirEstadoViatura', () => svc.definirEstadoViatura('v', 'OFICINA'), 'definir_estado_viatura'],
+    ['custosOficina', () => {
+      chamadas.resposta = { total: 0, intervencoes: 0, sem_custo: 0, por_viatura: [], por_tipo: [] }
+      return svc.custosOficina({ desde: '2026-12-01', ate: '2026-12-31' })
+    }, 'frota_custos_oficina'],
   ]
 
   it.each(casos)('%s → %s', async (_n, chamar, fn) => {

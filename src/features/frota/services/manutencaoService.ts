@@ -30,6 +30,34 @@ const edicoesDb = supabase as unknown as SupabaseClient<EdicoesDb>
 
 export const LIMITE_HISTORICO = 2000
 
+// Site publicado antes da migration 20261221090000: sem a função, o bloco de custos não aparece
+const RPC_INEXISTENTE = new Set(['PGRST202', '42883'])
+
+export type CustosOficina = {
+  total: number
+  intervencoes: number
+  semCusto: number
+  porViatura: { veiculoId: string; nome: string; identificacao: string | null; total: number; intervencoes: number }[]
+  porTipo: { itemId: string | null; rotulo: string; total: number; intervencoes: number }[]
+}
+
+export async function custosOficina(p: { desde: string; ate: string }): Promise<CustosOficina | null> {
+  const { data, error } = await frotaDb.rpc('frota_custos_oficina', { p_desde: p.desde, p_ate: p.ate })
+  if (error) {
+    if (error.code && RPC_INEXISTENTE.has(error.code)) return null
+    throw error
+  }
+  return {
+    total: Number(data.total),
+    intervencoes: data.intervencoes,
+    semCusto: data.sem_custo,
+    porViatura: data.por_viatura.map(v => ({
+      veiculoId: v.veiculo_id, nome: v.nome, identificacao: v.identificacao, total: Number(v.total), intervencoes: v.intervencoes,
+    })),
+    porTipo: data.por_tipo.map(t => ({ itemId: t.item_id, rotulo: t.rotulo, total: Number(t.total), intervencoes: t.intervencoes })),
+  }
+}
+
 export async function listarHistorico(f: { veiculoId: string | null; desde: string | null; ate: string | null }): Promise<HistoricoManutencaoRow[]> {
   const { data, error } = await frotaDb.rpc('frota_historico_manutencoes', {
     p_veiculo_id: f.veiculoId, p_desde: f.desde || null, p_ate: f.ate || null, p_limite: LIMITE_HISTORICO,

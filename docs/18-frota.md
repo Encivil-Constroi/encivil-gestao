@@ -8,7 +8,7 @@
 
 | Separador | Para quê |
 |---|---|
-| **Visão geral** | Total · Livres · Em uso · Oficina (clicáveis), alertas, "quem tem o quê", últimas entregas e manutenções |
+| **Visão geral** | Total · Livres · Em uso · Oficina (clicáveis), alertas, **custos da oficina**, "quem tem o quê", últimas entregas e manutenções |
 | **Viaturas e máquinas** | Lista com matrícula, modelo, **estado**, **colaborador alocado**, obra, leitura e pastilhas de revisão/seguro/IPO; filtros Todos / Livres / Em uso / Oficina, Viaturas / Máquinas, obra e pesquisa |
 | **Entregas** | Entregar e devolver viaturas; histórico com detalhe e comparação entrega × devolução |
 | **Manutenção** | Em oficina e a vencer · Histórico rigoroso de toda a frota · Ficha de revisão (checklist) |
@@ -45,6 +45,15 @@ o registo e guarda antes/depois e quem corrigiu. O histórico filtra por viatura
 tipo; abre o que foi feito nesse dia, com o utilizador; exporta Excel. Uma revisão
 periódica atualiza sozinha a "última revisão" da viatura.
 
+## Custos da oficina (2026-12-21)
+
+Bloco na Visão geral com o custo das manutenções no período (este mês, mês anterior, este ano, últimos 12 meses):
+total, número de intervenções, quantas não têm custo indicado (o total real pode ser maior), custo por viatura (liga
+à ficha) e por tipo do catálogo (trabalho avulso = "Outros trabalhos"). Somado no servidor pela RPC
+`frota_custos_oficina(desde, ate)` (migration `20261221090000_frota_custos_oficina.sql`): sem corte de 1000 linhas.
+Vê quem vê o histórico (todos menos o motorista). Sem a migration aplicada, o bloco não aparece e o resto funciona.
+As datas dos períodos e o "hoje" da Frota contam sempre pelo dia de Lisboa (`hojeIso` → `hojeLisboa`).
+
 ## Permissões
 
 Escrevem na Frota: admin, gestor e mecânico (registar viaturas também o armazém, como antes).
@@ -80,4 +89,4 @@ A viatura atribuída ao colaborador (conta ligada) pré-preenche o pedido de com
 **UI (2026-11):** cabeçalho `PageHeader`, `SeparadoresNav`, chips `FiltroChips` com contagem e datas por extenso (`docs/06-ux-ui.md`).
 Prazos de revisão/seguro/IPO calculados em `src/app/lib/prazoFrota.ts`.
 
-**Testes:** `supabase/tests/frota.test.mjs`, `frota-completa.test.mjs`; `src/__tests__/features/frota/`.
+**Testes:** `supabase/tests/frota.test.mjs`, `frota-completa.test.mjs`, `frota-custos-oficina.test.mjs`; `src/__tests__/features/frota/`.

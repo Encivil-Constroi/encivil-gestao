@@ -103,7 +103,11 @@ describe('utilitários', () => {
     expect(numeroOuNulo('abc')).toBeNaN()
   })
 
-  it('data de hoje local em AAAA-MM-DD', () => expect(hojeIso(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05'))
+  it('data de hoje em Lisboa em AAAA-MM-DD, seja qual for o fuso da máquina', () => {
+    expect(hojeIso(new Date('2026-01-05T23:30:00Z'))).toBe('2026-01-05')
+    // 23:30 UTC no verão já é 00:30 do dia seguinte em Lisboa (e 20:30 no Brasil)
+    expect(hojeIso(new Date('2026-07-05T23:30:00Z'))).toBe('2026-07-06')
+  })
 
   it('chave estável a partir do rótulo', () => {
     expect(chaveDeRotulo('Óleo da caixa (substituir)')).toBe('oleo_da_caixa_substituir')

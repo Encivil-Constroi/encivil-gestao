@@ -3,10 +3,19 @@ import { useMutation } from '@/app/lib/useMutation'
 import { registarManutencao } from '../services/frotaService'
 import {
   listarHistorico, carregarDia, carregarManutencao, carregarContextoViatura, editarManutencao,
-  definirEstadoViatura, listarChecklistsRecentes,
+  definirEstadoViatura, listarChecklistsRecentes, custosOficina,
 } from '../services/manutencaoService'
 
 const INVALIDA_FROTA = ['frota-*', 'alertas-*']
+
+// Registar ou corrigir uma manutenção invalida 'frota-*', o que inclui estes totais
+export function useCustosOficina(p: { desde: string; ate: string }) {
+  const { data, loading, error, reload } = useAsync(() => custosOficina(p), [p.desde, p.ate],
+    { cacheKey: `frota-custos-oficina-${p.desde}-${p.ate}`, cacheTtl: 30_000,
+      errorMsg: 'Não foi possível carregar os custos da oficina' })
+  // undefined = a carregar; null = BD ainda sem a função
+  return { custos: data, loading, error, reload }
+}
 
 export function useHistoricoManutencoes(f: { veiculoId: string | null; desde: string; ate: string }) {
   const { data, loading, error, reload } = useAsync(

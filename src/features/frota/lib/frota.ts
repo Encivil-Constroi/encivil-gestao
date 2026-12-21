@@ -1,3 +1,4 @@
+import { hojeLisboa } from '@/app/lib/dataLisboa'
 import { textoFaltamKm, textoFaltamDias, diasAte, formatarData } from '@/app/lib/prazoFrota'
 import type { ItemCatalogoRow, VeiculoItemRow, Categoria, EstadoItem } from '../db'
 
@@ -103,7 +104,7 @@ export function numeroOuNulo(v: string): number | null {
   return Number.isFinite(n) ? n : NaN
 }
 
+// O dia é sempre o de Lisboa: getDate() seguiria o relógio da máquina (quem trabalha do Brasil via o dia errado à noite).
 export function hojeIso(hoje: Date = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${hoje.getFullYear()}-${p(hoje.getMonth() + 1)}-${p(hoje.getDate())}`
+  return hojeLisboa(hoje)
 }

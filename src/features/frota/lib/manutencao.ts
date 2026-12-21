@@ -11,13 +11,45 @@ export function semAcentos(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
-export function periodoMes(hoje: Date = new Date()): { desde: string; ate: string } {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return { desde: `${hoje.getFullYear()}-${p(hoje.getMonth() + 1)}-01`, ate: hojeIso(hoje) }
+export type Periodo = { desde: string; ate: string }
+
+export function periodoMes(hoje: Date = new Date()): Periodo {
+  return periodoCustos('MES', hojeIso(hoje))
 }
 
-export function periodoAno(hoje: Date = new Date()): { desde: string; ate: string } {
-  return { desde: `${hoje.getFullYear()}-01-01`, ate: hojeIso(hoje) }
+export function periodoAno(hoje: Date = new Date()): Periodo {
+  return periodoCustos('ANO', hojeIso(hoje))
+}
+
+export type PeriodoCustos = 'MES' | 'MES_ANTERIOR' | 'ANO' | '12_MESES'
+
+export const PERIODOS_CUSTOS: readonly { valor: PeriodoCustos; rotulo: string }[] = [
+  { valor: 'MES', rotulo: 'Este mês' },
+  { valor: 'MES_ANTERIOR', rotulo: 'Mês anterior' },
+  { valor: 'ANO', rotulo: 'Este ano' },
+  { valor: '12_MESES', rotulo: 'Últimos 12 meses' },
+]
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const diaIso = (ano: number, mes: number, dia: number) => `${ano}-${pad2(mes)}-${pad2(dia)}`
+const diasNoMes = (ano: number, mes: number) => new Date(Date.UTC(ano, mes, 0)).getUTCDate()
+
+// hoje = AAAA-MM-DD de Lisboa; contas só com datas de calendário (sem horas nem fuso)
+export function periodoCustos(periodo: PeriodoCustos, hoje: string): Periodo {
+  const [ano, mes, dia] = hoje.split('-').map(Number)
+  switch (periodo) {
+    case 'MES': return { desde: diaIso(ano, mes, 1), ate: hoje }
+    case 'ANO': return { desde: diaIso(ano, 1, 1), ate: hoje }
+    case 'MES_ANTERIOR': {
+      const [a, m] = mes === 1 ? [ano - 1, 12] : [ano, mes - 1]
+      return { desde: diaIso(a, m, 1), ate: diaIso(a, m, diasNoMes(a, m)) }
+    }
+    case '12_MESES': {
+      const umAnoAntes = new Date(Date.UTC(ano - 1, mes - 1, Math.min(dia, diasNoMes(ano - 1, mes))))
+      umAnoAntes.setUTCDate(umAnoAntes.getUTCDate() + 1)
+      return { desde: umAnoAntes.toISOString().slice(0, 10), ate: hoje }
+    }
+  }
 }
 
 export function tituloManutencao(l: Pick<HistoricoManutencaoRow, 'item_rotulo' | 'descricao'>): string {

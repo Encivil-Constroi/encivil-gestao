@@ -238,6 +238,15 @@ type ItemCatalogoInsert = Pick<ItemCatalogoRow, 'chave' | 'rotulo' | 'categoria'
   & Partial<Pick<ItemCatalogoRow, 'intervalo_km_padrao' | 'intervalo_meses_padrao' | 'limiar_atencao_km'
     | 'limiar_urgente_km' | 'limiar_atencao_dias' | 'limiar_urgente_dias' | 'ordem' | 'ativo'>>
 
+// frota_custos_oficina (20261221090000): numeric pode chegar como texto
+export type CustosOficinaRpc = {
+  total: number | string
+  intervencoes: number
+  sem_custo: number
+  por_viatura: { veiculo_id: string; nome: string; identificacao: string | null; total: number | string; intervencoes: number }[]
+  por_tipo: { item_id: string | null; rotulo: string; total: number | string; intervencoes: number }[]
+}
+
 export type FrotaDatabase = {
   __InternalSupabase: { PostgrestVersion: '14.5' }
   public: {
@@ -322,6 +331,7 @@ export type FrotaDatabase = {
         Args: { p_veiculo_id?: string | null; p_desde?: string | null; p_ate?: string | null; p_limite?: number }
         Returns: HistoricoManutencaoRow[]
       }
+      frota_custos_oficina: { Args: { p_desde: string; p_ate: string }; Returns: CustosOficinaRpc }
       frota_listar_entregas: { Args: { p_veiculo_id?: string | null; p_limite?: number }; Returns: EntregaRow[] }
       atribuir_condutor: {
         Args: { p_veiculo_id: string; p_colaborador_id: string | null; p_desde?: string }

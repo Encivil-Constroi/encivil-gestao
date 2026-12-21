@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   viaturas: [] as ResumoViaturaRow[],
   entregas: [] as EntregaRow[],
   manutencoes: [] as HistoricoManutencaoRow[],
+  custos: null as null | { total: number; intervencoes: number; semCusto: number; porViatura: never[]; porTipo: never[] },
   avaliar: vi.fn(async () => 2 as number | null),
 }))
 
@@ -18,6 +19,9 @@ vi.mock('@/features/frota/hooks/useFrota', () => ({
   useAvaliarFrota: () => ({ avaliar: mocks.avaliar, loading: false }),
   useUltimasEntregas: () => ({ entregas: mocks.entregas, loading: false }),
   useUltimasManutencoes: () => ({ manutencoes: mocks.manutencoes, loading: false }),
+}))
+vi.mock('@/features/frota/hooks/useManutencao', () => ({
+  useCustosOficina: () => ({ custos: mocks.custos, loading: false, error: null, reload: vi.fn() }),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
@@ -53,6 +57,7 @@ beforeEach(() => {
   mocks.viaturas = [hilux, volvo, giratoria]
   mocks.entregas = []
   mocks.manutencoes = []
+  mocks.custos = null
   mocks.avaliar.mockClear()
 })
 afterEach(cleanup)
@@ -159,6 +164,15 @@ describe('ViaturasListaPage', () => {
 })
 
 describe('FrotaDashboardPage', () => {
+  it('mostra os custos da oficina quando a BD já tem a função; sem ela, o bloco não aparece', () => {
+    abrir('/frota')
+    expect(screen.queryByRole('heading', { name: 'Custos da oficina' })).toBeNull()
+    cleanup()
+    mocks.custos = { total: 120, intervencoes: 1, semCusto: 0, porViatura: [], porTipo: [] }
+    abrir('/frota')
+    expect(screen.getByRole('heading', { name: 'Custos da oficina' })).toBeInTheDocument()
+  })
+
   it('contadores clicáveis levam à lista filtrada', () => {
     abrir('/frota')
     expect(screen.getByRole('link', { name: /3\s*Total/ })).toHaveAttribute('href', '/frota/viaturas')

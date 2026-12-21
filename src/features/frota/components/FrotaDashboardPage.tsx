@@ -7,6 +7,7 @@ import { formatarData, diasAte, textoFaltamDias } from '@/app/lib/prazoFrota'
 import { useResumoFrota, useAvaliarFrota, useUltimasEntregas, useUltimasManutencoes } from '../hooks/useFrota'
 import { contarPorEstado, documentosEmRisco, rotuloViatura, marcaModelo } from '../lib/viaturas'
 import { Seccao, Vazio, botaoSecundario } from './ui'
+import { CustosOficina } from './manutencao/CustosOficina'
 
 const LIMITE_ALERTAS = 6
 const LIMITE_EM_USO = 8
@@ -101,6 +102,8 @@ export function FrotaDashboardPage() {
           </ul>
         )}
       </Seccao>
+
+      <CustosOficina />
 
       <Seccao titulo="Quem tem o quê" icone={<User className="w-4 h-4 text-primary" aria-hidden="true" />}
         acao={emUso.length > LIMITE_EM_USO
