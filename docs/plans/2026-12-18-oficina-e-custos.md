@@ -22,20 +22,41 @@
 | Dia | Entrega | Como se valida |
 |---|---|---|
 | **Sex 18/12** | Levantamento de Frota e Custos, este plano e as 2 perguntas à direção | Plano enviado |
-| **Seg 21/12** ✅ | **Custos da oficina na Frota:** RPC de resumo (total do período, por viatura e por tipo de intervenção). Bloco em € na Visão geral e filtro por período. Migration com GRANT, RLS e bloco ROLLBACK. O site continua a funcionar sem a migration aplicada | Teste de BD (PGlite): papéis, período vazio = 0, ausência de corte nas 1000 linhas. Typecheck, lint, testes e build |
-| **Ter 22/12** | **Oficina nos custos da obra** (se a decisão 2 for "sim"): nova categoria "Frota / oficina" em `custos_consolidados_por_obra` e no ecrã de custos da obra, incluída no Excel | Teste de BD: manutenção numa viatura entregue à obra conta, viatura livre não conta, datas nos limites |
-| **Qua 23/12** | **Custo da viatura na ficha:** oficina + combustível no período, custo por km/hora e últimos 12 meses. Incluído na ficha impressa | Testes de serviço e de página. App aberta: ficha de uma viatura com e sem custos |
-| **Qui 24/12** | Fecho: documentação (`docs/18-frota.md` e custos), corrida completa também no fuso do Brasil, publicação do site e entrega das migrations, com a ordem de aplicação e o que testar | CI verde no GitHub e resumo da semana |
-| **Seg 04/01** | Aplicar as migrations (se ainda não estiverem aplicadas), recolher feedback e corrigir. Próximos candidatos: mão de obra repartida quando há 2 obras no mesmo dia; backup automático da BD | — |
+| **Seg 21/12** ✅ | **Manhã — custos da oficina na Frota** (commit `9efa38a`): RPC de resumo (total do período, por viatura e por tipo de intervenção), bloco em € na Visão geral com filtro por período, "hoje" da Frota pelo dia de Lisboa. Migration `20261221090000` **aplicada**.<br>**Tarde — reforma da oficina** (commit `5732e42`, ver secção abaixo): lista de oficinas, nº e foto da fatura, peças do armazém com saída de stock e custo automático, destino **Viatura** nas Faturas, custos = serviço externo + peças. Migration `20261221120000` **por aplicar** | Testes de BD (PGlite): 8 + 16 (papéis, período vazio = 0, sem corte nas 1000 linhas, stock nunca negativo, transação tudo-ou-nada). Suite completa 3849 testes ✅, fuso do Brasil 2364 ✅, typecheck, lint, build e Edge Functions ✅. CI verde nos 2 commits. Site publicado |
+| **Ter 22/12** | **Validar a reforma com uso real e fechar falhas:** aplicar `20261221120000` no SQL Editor; percorrer os 4 fluxos (oficina própria com peça → stock desce; oficina externa com nº e foto da fatura; linha de fatura classificada como Viatura; valores na Visão geral). Corrigir o que aparecer. **Custo total na ficha da viatura** (serviço + peças), também na ficha impressa, que hoje só mostra o serviço | Fluxos percorridos na app com o mecânico/gestor. Testes de página e de serviço da ficha |
+| **Qua 23/12** | **Oficina nos custos da obra** (se a decisão 2 for "sim"): categoria "Frota / oficina" em `custos_consolidados_por_obra` e no ecrã de custos da obra, incluída no Excel. Se a decisão ainda não tiver chegado: **custo da viatura na ficha** completo — oficina + combustível, custo por km/hora e últimos 12 meses | Teste de BD: manutenção numa viatura entregue à obra conta, viatura livre não conta, datas nos limites. Ou testes de serviço/página da ficha |
+| **Qui 24/12** | Fecho: documentação (`docs/18-frota.md`, custos), corrida completa também no fuso do Brasil, publicação e entrega das migrations do dia 23 com a ordem de aplicação e o que testar. Resumo da semana à direção | CI verde no GitHub e resumo da semana |
+| **Seg 04/01** | Aplicar as migrations em falta, recolher feedback das equipas e corrigir. Próximos candidatos: o que ficar de 23/12; mão de obra repartida quando há 2 obras no mesmo dia; backup automático da BD | — |
 
-Se a resposta à decisão 1 trouxer outro "registo de oficina", ele entra no lugar de 23/12 e o custo na ficha passa para 04/01.
+Se a resposta à decisão 1 trouxer outro "registo de oficina", ele entra no lugar de 23/12 e o custo completo na ficha passa para 04/01.
 
 ## Reformulação (21/12, à tarde)
 
-A direção quer custos em que se possa confiar. Feito no mesmo dia (opção A, `docs/superpowers/specs/2026-12-21-oficina-custos-design.md`):
-lista de oficinas, nº e foto da fatura, peças do armazém com custo automático, destino **Viatura** nas Faturas e custos
-= serviço externo + peças. Sem custo-hora (mecânico fixo). Os dias 22 a 24 ficam para validar com uso real, corrigir e
-adiantar o custo total na ficha da viatura; o custo da oficina na obra continua à espera da decisão 2.
+A direção quer custos em que se possa confiar. Feito no mesmo dia (opção A, `docs/superpowers/specs/2026-12-21-oficina-custos-design.md`).
+Cada euro passa a ter origem que se confere:
+
+| Origem do custo | Como entra | Onde se confere |
+|---|---|---|
+| Oficina própria | Sem custo de mão de obra (mecânico fixo, sem custo-hora) | Nota no formulário |
+| Oficina externa | Valor do serviço + nº da fatura + foto | Detalhe da manutenção ("Ver foto") |
+| Peças do armazém | Saída de stock (subtipo *Para viatura (oficina)*) com o custo do artigo | Histórico do armazém e da manutenção |
+| Faturas de fornecedor | Linha classificada com destino **Viatura** | Visão geral da Frota, linha de conferência |
+
+Tudo numa transação: se uma peça falhar (por exemplo, sem stock), nada fica gravado. Os nomes de oficina antigos
+(texto livre) entram na lista ao aplicar a migration. O site novo funciona com a BD antiga (mantém o formulário anterior).
+
+Limites conhecidos: as peças gravadas não se editam (corrige-se com uma entrada de acerto no armazém); artigos sem custo
+unitário contam 0 € (o formulário avisa).
+
+## Ponto de situação (fim de 21/12)
+
+| Item | Estado |
+|---|---|
+| Custos da oficina na Visão geral | ✅ publicado e migration aplicada |
+| Reforma da oficina (oficinas, fatura, peças, destino Viatura) | ✅ publicada · ⏳ migration `20261221120000` por aplicar |
+| Custo total na ficha da viatura (e ficha impressa) | ⏳ 22/12 |
+| Oficina nos custos da obra | ⏳ à espera da decisão 2 |
+| Decisões 1 e 2 da direção | ⏳ por responder |
 
 ## Regras que se mantêm
 
@@ -53,3 +74,14 @@ Publicado: sim/não (e o que falta aplicar)
 Amanhã: …
 Bloqueios / preciso de: …
 ```
+
+## Resumos enviados
+
+**Resumo 21/12 — Mickael**
+- Feito: custos da oficina na Visão geral da Frota (total, por viatura, por tipo, por período). Reforma da oficina:
+  lista de oficinas, nº e foto da fatura, peças do armazém com saída de stock e custo automático, destino Viatura
+  nas Faturas.
+- Validado: 3849 testes (24 novos de BD), também no fuso do Brasil; typecheck/lint/build; CI verde em `9efa38a` e `5732e42`.
+- Publicado: sim. Falta aplicar a migration `20261221120000_frota_oficina_reforma.sql`.
+- Amanhã: validar a reforma com uso real e pôr o custo total (serviço + peças) na ficha da viatura.
+- Bloqueios / preciso de: resposta às decisões 1 e 2 (registos de oficina; custo da oficina na obra).
