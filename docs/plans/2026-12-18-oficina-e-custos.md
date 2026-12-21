@@ -30,6 +30,13 @@
 
 Se a resposta à decisão 1 trouxer outro "registo de oficina", ele entra no lugar de 23/12 e o custo na ficha passa para 04/01.
 
+## Reformulação (21/12, à tarde)
+
+A direção quer custos em que se possa confiar. Feito no mesmo dia (opção A, `docs/superpowers/specs/2026-12-21-oficina-custos-design.md`):
+lista de oficinas, nº e foto da fatura, peças do armazém com custo automático, destino **Viatura** nas Faturas e custos
+= serviço externo + peças. Sem custo-hora (mecânico fixo). Os dias 22 a 24 ficam para validar com uso real, corrigir e
+adiantar o custo total na ficha da viatura; o custo da oficina na obra continua à espera da decisão 2.
+
 ## Regras que se mantêm
 
 - Migrations entregues em ficheiro e aplicadas à mão no SQL Editor: primeiro o site, depois as migrations.

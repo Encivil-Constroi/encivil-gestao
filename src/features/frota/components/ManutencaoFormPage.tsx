@@ -5,13 +5,17 @@ import { History, TriangleAlert } from 'lucide-react'
 import { useRole } from '@/features/auth/useRole'
 import { formatarData } from '@/app/lib/prazoFrota'
 import { useResumoFrota, useCatalogo } from '../hooks/useFrota'
-import { useContextoViatura, useGravarManutencao, useManutencaoParaEditar } from '../hooks/useManutencao'
+import {
+  useContextoViatura, useGravarManutencao, useManutencaoParaEditar, useOficinas, useRegistarPassagem, useEditarOficinaFatura,
+} from '../hooks/useManutencao'
 import { agruparPorCategoria, numeroOuNulo, ordenar, rotuloCategoria, textoIntervalo, hojeIso } from '../lib/frota'
 import { diferencas, formatarDataHora, formatarLeitura, semAcentos } from '../lib/manutencao'
 import type { ManutencaoParaEditar } from '../services/manutencaoService'
-import type { ItemCatalogoRow } from '../db'
+import type { ItemCatalogoRow, OficinaRow } from '../db'
 import { ViaturaCombobox, ehMaquina, type OpcaoViatura } from './ViaturaCombobox'
-import { Cabecalho, Seccao, inputCls, botaoPrimario } from './ui'
+import { Cabecalho, Seccao, inputCls, botaoPrimario, formatarEuros } from './ui'
+import { OficinaFatura } from './manutencao/OficinaFatura'
+import { PecasArmazem, custoPecas, quantidadePeca, type PecaEscolhida } from './manutencao/PecasArmazem'
 
 const OUTRO = 'outro'
 
@@ -45,7 +49,23 @@ function Formulario({ editar, viaturaInicial, viaturas, catalogo }: {
   catalogo: ItemCatalogoRow[]
 }) {
   const navigate = useNavigate()
-  const { registar, editar: gravarEdicao, loading } = useGravarManutencao()
+  const { registar, editar: gravarEdicao, loading: aGravar } = useGravarManutencao()
+  const { registar: registarPassagem, loading: aRegistarPassagem } = useRegistarPassagem()
+  const { editar: editarOficinaFatura, loading: aEditarOficina } = useEditarOficinaFatura()
+  const loading = aGravar || aRegistarPassagem || aEditarOficina
+  // undefined: a carregar; null: BD sem a reforma da oficina (fica o campo de texto antigo)
+  const { oficinas: oficinasBd } = useOficinas()
+  // A oficina criada agora fica disponível já, sem esperar que a lista volte a carregar
+  const [criadas, setCriadas] = useState<OficinaRow[]>([])
+  const oficinas = oficinasBd ? [...oficinasBd, ...criadas.filter(c => !oficinasBd.some(o => o.id === c.id))] : oficinasBd
+  const reforma = Array.isArray(oficinas)
+  const [oficinaId, setOficinaId] = useState(editar?.manutencao.oficina_id ?? '')
+  const [faturaNumero, setFaturaNumero] = useState(editar?.manutencao.fatura_numero ?? '')
+  const [fotoFatura, setFotoFatura] = useState<string | null>(editar?.manutencao.fatura_foto_path ?? null)
+  const [pecas, setPecas] = useState<PecaEscolhida[]>([])
+  const oficina = oficinas?.find(o => o.id === oficinaId)
+  // A fatura só se guarda numa oficina externa
+  const faturaDe = (o = oficina) => (o && !o.interna ? { numero: faturaNumero.trim() || null, foto: fotoFatura } : { numero: null, foto: null })
   const [veiculoId, setVeiculoId] = useState<string | null>(editar?.manutencao.veiculo_id ?? viaturaInicial)
   const { contexto } = useContextoViatura(veiculoId ?? undefined)
   const [f, setF] = useState<Campos>(() => camposIniciais(editar?.manutencao))
@@ -88,6 +108,11 @@ function Formulario({ editar, viaturaInicial, viaturas, catalogo }: {
   const mudarLinha = (id: string, p: Partial<Linha>) => setSel(prev => ({ ...prev, [id]: { ...prev[id], ...p } }))
   const mudarOutro = (n: number, p: Partial<Linha>) => setOutros(prev => prev.map((l, i) => i === n ? { ...l, ...p } : l))
 
+  const custoLinha = (l: Linha) => numeroOuNulo(l.custo)
+  const totalExterno = [...Object.values(sel), ...outros].reduce((s, l) => {
+    const c = custoLinha(l)
+    return s + (c !== null && Number.isFinite(c) && c >= 0 ? c : 0)
+  }, 0)
   const kmN = numeroOuNulo(f.km)
   const abaixoDoConhecido = !editar && kmN !== null && Number.isFinite(kmN) && contexto?.kmAtual != null && kmN < contexto.kmAtual
 
@@ -104,25 +129,50 @@ function Formulario({ editar, viaturaInicial, viaturas, catalogo }: {
     if (!f.data) { toast.error('Indique a data da intervenção.'); return }
     if (f.data > hojeIso()) { toast.error('A data da intervenção não pode ser futura.'); return }
     const custo = editar ? numeroOuNulo(f.custo) : null
-    const custoLinha = (l: Linha) => numeroOuNulo(l.custo)
     const linhasCusto = editar ? [] : [...Object.values(sel), ...outros].map(custoLinha)
     if (linhasCusto.some(c => c !== null && (!Number.isFinite(c) || c < 0))) { toast.error('Custo inválido.'); return }
     if (kmN !== null && (!Number.isFinite(kmN) || kmN < 0)) { toast.error(`${rotuloLeitura} inválidos.`); return }
     if (custo !== null && (!Number.isFinite(custo) || custo < 0)) { toast.error('Custo inválido.'); return }
     if (kmObrigatorio && kmN === null) { toast.error('Indique os km: este item tem prazo em km.'); return }
+    if (pecas.some(p => quantidadePeca(p) === null)) { toast.error('Quantidade de peça inválida.'); return }
+    const semStock = pecas.find(p => (quantidadePeca(p) ?? 0) > p.peca.stock_atual)
+    if (semStock) { toast.error(`Não há stock suficiente de "${semStock.peca.nome}".`); return }
 
     const comum = {
       itemId: f.itemId === OUTRO ? null : f.itemId,
       descricao: f.descricao.trim() || null,
       data: f.data, km: kmN, custo,
-      oficina: f.oficina.trim() || null,
+      oficina: reforma ? (oficina?.nome ?? null) : (f.oficina.trim() || null),
       observacoes: f.observacoes.trim() || null,
     }
 
     if (editar) {
-      if (await gravarEdicao({ id: editar.manutencao.id, ...comum }) === true) {
-        toast.success('Correção guardada.')
-        navigate('/frota/manutencao?vista=historico')
+      if (await gravarEdicao({ id: editar.manutencao.id, ...comum }) !== true) return
+      if (reforma) {
+        const fat = faturaDe()
+        if (await editarOficinaFatura({ id: editar.manutencao.id, oficinaId: oficinaId || null, faturaNumero: fat.numero, faturaFotoPath: fat.foto }) !== true) return
+      }
+      toast.success('Correção guardada.')
+      navigate('/frota/manutencao?vista=historico')
+      return
+    }
+    if (reforma) {
+      const fat = faturaDe()
+      const ids = await registarPassagem({
+        veiculoId, data: f.data, km: kmN, oficinaId: oficinaId || null,
+        faturaNumero: fat.numero, faturaFotoPath: fat.foto, observacoes: comum.observacoes,
+        linhas: [
+          ...itensEscolhidos.map(i => ({
+            itemId: i.id as string | null, descricao: sel[i.id].descricao.trim() || null, custo: custoLinha(sel[i.id]),
+            atualiza: f.atualiza, proximaData: f.atualiza && f.proximaData && itensEscolhidos.length === 1 ? f.proximaData : null,
+          })),
+          ...outros.map(l => ({ itemId: null, descricao: l.descricao.trim(), custo: custoLinha(l), atualiza: false, proximaData: null })),
+        ],
+        pecas: pecas.map(p => ({ produtoId: p.peca.id, quantidade: quantidadePeca(p)! })),
+      })
+      if (ids) {
+        toast.success(ids.length === 1 ? 'Intervenção registada.' : `${ids.length} intervenções registadas.`)
+        navigate(viaturaInicial ? `/frota/viatura/${veiculoId}` : '/frota/manutencao?vista=historico')
       }
       return
     }
@@ -290,14 +340,16 @@ function Formulario({ editar, viaturaInicial, viaturas, catalogo }: {
             </label>
             {editar && (
               <label className="block text-sm font-medium space-y-2">
-                <span>Custo (€) <span className="text-muted-foreground font-normal text-xs">(opcional)</span></span>
+                <span>{reforma ? 'Custo do serviço externo (€)' : 'Custo (€)'} <span className="text-muted-foreground font-normal text-xs">(opcional)</span></span>
                 <input inputMode="decimal" value={f.custo} onChange={e => set({ custo: e.target.value })} className={inputCls} placeholder="Ex: 85,50" />
               </label>
             )}
-            <label className="block text-sm font-medium space-y-2">
-              <span>Oficina <span className="text-muted-foreground font-normal text-xs">(opcional)</span></span>
-              <input value={f.oficina} onChange={e => set({ oficina: e.target.value })} className={inputCls} placeholder="Ex: Polo 2 / oficina externa" />
-            </label>
+            {oficinas === null && (
+              <label className="block text-sm font-medium space-y-2">
+                <span>Oficina <span className="text-muted-foreground font-normal text-xs">(opcional)</span></span>
+                <input value={f.oficina} onChange={e => set({ oficina: e.target.value })} className={inputCls} placeholder="Ex: Polo 2 / oficina externa" />
+              </label>
+            )}
           </div>
           {abaixoDoConhecido && (
             <p role="alert" className="text-sm text-warning">
@@ -309,6 +361,29 @@ function Formulario({ editar, viaturaInicial, viaturas, catalogo }: {
             <textarea value={f.observacoes} onChange={e => set({ observacoes: e.target.value })} className={`${inputCls} resize-none`} rows={2} />
           </label>
         </Seccao>
+
+        {reforma && (
+          <Seccao titulo="Oficina e fatura">
+            <OficinaFatura oficinas={oficinas} veiculoId={veiculoId} oficinaId={oficinaId} onOficina={setOficinaId}
+              onCriada={o => setCriadas(prev => [...prev, o])}
+              faturaNumero={faturaNumero} onFaturaNumero={setFaturaNumero} fotoPath={fotoFatura} onFoto={setFotoFatura} />
+          </Seccao>
+        )}
+
+        {reforma && !editar && (
+          <Seccao titulo="Peças do armazém">
+            <p className="text-sm text-muted-foreground -mt-1">Saem do stock ao gravar, com o custo do artigo. Não escreva o valor delas acima.</p>
+            <PecasArmazem escolhidas={pecas} onChange={setPecas} />
+          </Seccao>
+        )}
+
+        {reforma && !editar && (totalExterno > 0 || pecas.length > 0) && (
+          <dl className="rounded-2xl border border-border p-4 grid grid-cols-3 gap-2 text-sm" aria-label="Custo desta intervenção">
+            <div><dt className="text-xs text-muted-foreground">Serviço externo</dt><dd>{formatarEuros(totalExterno)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Peças do armazém</dt><dd>{formatarEuros(custoPecas(pecas))}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Total</dt><dd className="font-bold">{formatarEuros(totalExterno + custoPecas(pecas))}</dd></div>
+          </dl>
+        )}
 
         {!editar && itensEscolhidos.length > 0 && (
           <div className="rounded-2xl bg-muted/40 p-4 space-y-3">

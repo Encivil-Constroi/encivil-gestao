@@ -77,8 +77,17 @@ export function filtrarHistorico(linhas: HistoricoManutencaoRow[], { tipo, texto
 
 export type GrupoDia = { data: string; linhas: HistoricoManutencaoRow[]; custo: number }
 
-export function totalCusto(linhas: { custo: number | null }[]): number {
-  return linhas.reduce((s, l) => s + Number(l.custo ?? 0), 0)
+// Custo de uma intervenção: serviço externo (fatura) + peças do armazém
+export function custoLinha(l: { custo: number | null; custo_pecas?: number | null }): number {
+  return Number(l.custo ?? 0) + Number(l.custo_pecas ?? 0)
+}
+
+export function temCusto(l: { custo: number | null; custo_pecas?: number | null }): boolean {
+  return l.custo != null || Number(l.custo_pecas ?? 0) > 0
+}
+
+export function totalCusto(linhas: { custo: number | null; custo_pecas?: number | null }[]): number {
+  return linhas.reduce((s, l) => s + custoLinha(l), 0)
 }
 
 // Dias do mais recente para o mais antigo; dentro do dia, a ordem recebida (mais recente primeiro)
@@ -109,8 +118,11 @@ export function linhasExportacao(linhas: HistoricoManutencaoRow[]): Record<strin
     'Descrição': l.descricao ?? '',
     'Km/Horas': l.km_na_altura ?? '',
     'Unidade': l.unidade_contador === 'horas' ? 'h' : 'km',
-    'Custo (€)': l.custo ?? '',
+    'Serviço externo (€)': l.custo ?? '',
+    'Peças do armazém (€)': l.custo_pecas ? Number(l.custo_pecas) : '',
+    'Total (€)': temCusto(l) ? custoLinha(l) : '',
     'Oficina': l.oficina ?? '',
+    'Nº da fatura': l.fatura_numero ?? '',
     'Observações': l.observacoes ?? '',
     'Registado por': l.registado_por,
     'Registado em': formatarDataHora(l.registado_em),
@@ -129,6 +141,8 @@ const CAMPOS: { chave: string; rotulo: string }[] = [
   { chave: 'custo', rotulo: 'Custo (€)' },
   { chave: 'oficina', rotulo: 'Oficina' },
   { chave: 'observacoes', rotulo: 'Observações' },
+  { chave: 'fatura_numero', rotulo: 'Nº da fatura' },
+  { chave: 'fatura_foto_path', rotulo: 'Foto da fatura' },
 ]
 
 // O que mudou numa correção (antes → depois), só nos campos editáveis
@@ -139,6 +153,7 @@ export function diferencas(
     if (v === null || v === undefined || v === '') return '—'
     if (chave === 'item_id') return rotuloItem(String(v))
     if (chave === 'data') return formatarData(String(v))
+    if (chave === 'fatura_foto_path') return 'com foto'
     return String(v)
   }
   return CAMPOS

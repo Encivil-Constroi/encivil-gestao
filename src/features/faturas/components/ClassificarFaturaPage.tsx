@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router'
 import {
   ArrowLeft, FileText, Loader2, AlertCircle,
   CheckCircle, ExternalLink, Tag, Bot,
-  Package, Hammer, Wrench, CircleHelp, Send,
+  Package, Hammer, Wrench, CircleHelp, Send, Truck,
   ChevronDown,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -16,7 +16,9 @@ import {
   buscarFatura,
   lancarFatura,
   classificarFatura,
+  listarViaturasSimples,
   type ClassificarLinhaInput,
+  type ViaturaSimples,
 } from '../services/faturasService'
 
 // ── Produtos disponíveis para selecionar ─────────────────────────────────────
@@ -39,6 +41,7 @@ const DESTINO_META: Record<DestinoLinha, { label: string; icon: typeof Package; 
   ARMAZEM:     { label: 'Armazém',     icon: Package,     cls: 'text-info'   },
   OBRA:        { label: 'Obra',        icon: Hammer,      cls: 'text-warning' },
   SERVICO:     { label: 'Serviço',     icon: Wrench,      cls: 'text-muted-foreground' },
+  VIATURA:     { label: 'Viatura',     icon: Truck,       cls: 'text-info' },
   DESCONHECIDO:{ label: 'Desconhecido',icon: CircleHelp,  cls: 'text-muted-foreground'              },
 }
 
@@ -50,8 +53,11 @@ type LinhaState = {
   id:       string
   destino:  DestinoLinha
   artigoId: string
+  veiculoId: string
   confianca: number
 }
+
+const rotuloViatura = (v: ViaturaSimples) => (v.identificacao ? `${v.identificacao} · ${v.nome}` : v.nome)
 
 function confiancaLabel(c?: number): { label: string; cls: string } {
   if (c == null)  return { label: 'Sem regra',   cls: 'text-muted-foreground' }
@@ -62,10 +68,12 @@ function confiancaLabel(c?: number): { label: string; cls: string } {
 
 // ── Linha individual ──────────────────────────────────────────────────────────
 
-function LinhaRow({ linha, state, produtos, onChange, readonly }: {
+function LinhaRow({ linha, state, produtos, viaturas, suportaViatura, onChange, readonly }: {
   linha:    LinhaFatura
   state:    LinhaState
   produtos: { id: string; nome: string; codigo: string }[]
+  viaturas: ViaturaSimples[]
+  suportaViatura: boolean
   onChange: (patch: Partial<LinhaState>) => void
   readonly: boolean
 }) {
@@ -104,15 +112,29 @@ function LinhaRow({ linha, state, produtos, onChange, readonly }: {
             <select
               value={state.destino}
               onChange={e => onChange({ destino: e.target.value as DestinoLinha })}
+              aria-label={`Destino — ${linha.descricao}`}
               className="appearance-none pl-7 pr-6 py-1.5 text-sm border border-input rounded-lg bg-input-background focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
             >
-              {(Object.keys(DESTINO_META) as DestinoLinha[]).map(d => (
+              {(Object.keys(DESTINO_META) as DestinoLinha[]).filter(d => d !== 'VIATURA' || suportaViatura || state.destino === d).map(d => (
                 <option key={d} value={d}>{DESTINO_META[d].label}</option>
               ))}
             </select>
             <DestIcon className={`absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none ${metaDest.cls}`} />
             <ChevronDown className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 pointer-events-none text-muted-foreground" />
           </div>
+
+          {/* Viatura — custo da oficina dessa viatura (não entra nos custos da obra) */}
+          {state.destino === 'VIATURA' && (
+            <select
+              value={state.veiculoId}
+              onChange={e => onChange({ veiculoId: e.target.value })}
+              aria-label={`Viatura — ${linha.descricao}`}
+              className="flex-1 min-w-0 px-2 py-1.5 text-sm border border-input rounded-lg bg-input-background focus:outline-none focus:ring-1 focus:ring-primary"
+            >
+              <option value="">— Selecionar viatura —</option>
+              {viaturas.map(v => <option key={v.id} value={v.id}>{rotuloViatura(v)}</option>)}
+            </select>
+          )}
 
           {/* Artigo — só quando ARMAZEM */}
           {state.destino === 'ARMAZEM' && (
@@ -137,15 +159,21 @@ function LinhaRow({ linha, state, produtos, onChange, readonly }: {
           {state.artigoId && ` · ${produtos.find(p => p.id === state.artigoId)?.nome ?? state.artigoId}`}
         </p>
       )}
+      {readonly && state.veiculoId && (
+        <p className="text-sm text-muted-foreground mt-1">
+          Viatura · {(() => { const v = viaturas.find(x => x.id === state.veiculoId); return v ? rotuloViatura(v) : state.veiculoId })()}
+        </p>
+      )}
     </div>
   )
 }
 
 // ── Painel lateral de linhas ──────────────────────────────────────────────────
 
-function LinhasPanel({ fatura, produtos, states, onChange, onGuardar, onLancar, guardando, lancando, erro }: {
+function LinhasPanel({ fatura, produtos, viaturas, states, onChange, onGuardar, onLancar, guardando, lancando, erro }: {
   fatura:     Awaited<ReturnType<typeof buscarFatura>>
   produtos:   { id: string; nome: string; codigo: string }[]
+  viaturas:   ViaturaSimples[]
   states:     LinhaState[]
   onChange:   (id: string, patch: Partial<LinhaState>) => void
   onGuardar:  () => void
@@ -159,16 +187,17 @@ function LinhasPanel({ fatura, produtos, states, onChange, onGuardar, onLancar, 
 
   const nDesconhecidas = states.filter(s => s.destino === 'DESCONHECIDO').length
   const nArmazemSemArtigo = states.filter(s => s.destino === 'ARMAZEM' && !s.artigoId).length
+  const nViaturaSemViatura = states.filter(s => s.destino === 'VIATURA' && !s.veiculoId).length
   const porGuardar = linhas.some(l => {
     const s = states.find(x => x.id === l.id)
-    return !!s && (s.destino !== l.destino || s.artigoId !== (l.artigoId ?? ''))
+    return !!s && (s.destino !== l.destino || s.artigoId !== (l.artigoId ?? '') || s.veiculoId !== (l.veiculoId ?? ''))
   })
-  const canLancar = fatura.estado === 'CLASSIFICADA' && nDesconhecidas === 0 && nArmazemSemArtigo === 0 && !porGuardar
+  const canLancar = fatura.estado === 'CLASSIFICADA' && nDesconhecidas === 0 && nArmazemSemArtigo === 0 && nViaturaSemViatura === 0 && !porGuardar
 
   // Estatísticas rápidas
   const contagens = states.reduce<Record<DestinoLinha, number>>(
     (a, s) => { a[s.destino]++; return a },
-    { ARMAZEM: 0, OBRA: 0, SERVICO: 0, DESCONHECIDO: 0 }
+    { ARMAZEM: 0, OBRA: 0, SERVICO: 0, VIATURA: 0, DESCONHECIDO: 0 }
   )
 
   return (
@@ -210,6 +239,8 @@ function LinhasPanel({ fatura, produtos, states, onChange, onGuardar, onLancar, 
                 linha={l}
                 state={s}
                 produtos={produtos}
+                viaturas={viaturas}
+                suportaViatura={!!fatura.suportaViatura}
                 onChange={patch => onChange(l.id, patch)}
                 readonly={readonly}
               />
@@ -221,6 +252,11 @@ function LinhasPanel({ fatura, produtos, states, onChange, onGuardar, onLancar, 
       {/* Acções */}
       {!readonly && linhas.length > 0 && (
         <div className="p-4 border-t border-border space-y-2">
+          {nViaturaSemViatura > 0 && (
+            <p className="text-xs text-warning text-center">
+              {nViaturaSemViatura} linha{nViaturaSemViatura !== 1 ? 's' : ''} Viatura sem viatura escolhida
+            </p>
+          )}
           {nArmazemSemArtigo > 0 && (
             <p className="text-xs text-warning text-center">
               {nArmazemSemArtigo} linha{nArmazemSemArtigo !== 1 ? 's' : ''} ARMAZEM sem artigo selecionado
@@ -246,6 +282,7 @@ function LinhasPanel({ fatura, produtos, states, onChange, onGuardar, onLancar, 
               title={
                 nDesconhecidas > 0 ? 'Classifica todas as linhas antes de lançar'
                 : nArmazemSemArtigo > 0 ? 'Seleciona o artigo das linhas ARMAZEM antes de lançar'
+                : nViaturaSemViatura > 0 ? 'Escolhe a viatura das linhas Viatura antes de lançar'
                 : porGuardar ? 'Guarda a classificação antes de lançar'
                 : undefined
               }
@@ -336,6 +373,11 @@ export function ClassificarFaturaPage() {
     { errorMsg: 'Erro ao carregar produtos' }
   )
 
+  const { data: viaturas } = useAsync(
+    listarViaturasSimples, [],
+    { enabled: !!fatura?.suportaViatura, errorMsg: 'Erro ao carregar viaturas' }
+  )
+
   const { mutate: guardarMut, loading: guardando, error: erroGuardar } = useMutation(
     (linhas: ClassificarLinhaInput[]) => classificarFatura(id!, linhas),
     'Erro ao guardar classificação'
@@ -358,6 +400,7 @@ export function ClassificarFaturaPage() {
       id:        l.id,
       destino:   l.destino,
       artigoId:  l.artigoId ?? '',
+      veiculoId: l.veiculoId ?? '',
       confianca: l.confianca ?? 0,
     })))
     setFaturaCached(fatura.id)
@@ -368,10 +411,15 @@ export function ClassificarFaturaPage() {
   }
 
   const handleGuardar = async () => {
+    if (linhaStates.some(s => s.destino === 'VIATURA' && !s.veiculoId)) {
+      toast.error('Escolha a viatura das linhas com destino Viatura.')
+      return
+    }
     const linhas: ClassificarLinhaInput[] = linhaStates.map(s => ({
       id:         s.id,
       destino:    s.destino,
       artigo_id:  s.artigoId || undefined,
+      veiculo_id: s.destino === 'VIATURA' ? s.veiculoId : undefined,
       confianca:  s.destino !== 'DESCONHECIDO' ? 0.9 : 0.1,
     }))
     const result = await guardarMut(linhas)
@@ -500,6 +548,7 @@ export function ClassificarFaturaPage() {
             <LinhasPanel
               fatura={fatura}
               produtos={produtosLista}
+              viaturas={viaturas ?? []}
               states={linhaStates}
               onChange={handleChange}
               onGuardar={handleGuardar}

@@ -1,6 +1,6 @@
 import {
   ShoppingCart, Undo2, Building, PlusCircle, ClipboardCheck, HardHat, Receipt, AlertTriangle,
-  ArrowDownCircle, ArrowUpCircle, ClipboardEdit, type LucideIcon,
+  ArrowDownCircle, ArrowUpCircle, ClipboardEdit, Wrench, type LucideIcon,
 } from 'lucide-react'
 import type { SubtipoMovimento } from '@/app/lib/armazemDb'
 import type { MovementType } from '@/app/types'
@@ -19,6 +19,7 @@ const POR_SUBTIPO: Record<SubtipoMovimento, Visual> = {
   OBRA: { Icone: HardHat, ...SAIDA },
   VENDA: { Icone: Receipt, ...SAIDA },
   QUEBRA: { Icone: AlertTriangle, cor: 'text-destructive', fundo: 'bg-destructive/10' },
+  VIATURA: { Icone: Wrench, ...SAIDA },
 }
 
 export function visualMovimento(tipo: MovementType, subtipo: SubtipoMovimento | null): Visual {

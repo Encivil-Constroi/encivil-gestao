@@ -4,6 +4,7 @@ import { registarManutencao } from '../services/frotaService'
 import {
   listarHistorico, carregarDia, carregarManutencao, carregarContextoViatura, editarManutencao,
   definirEstadoViatura, listarChecklistsRecentes, custosOficina,
+  listarOficinas, criarOficina, listarPecasDisponiveis, registarPassagem, editarOficinaFatura,
 } from '../services/manutencaoService'
 
 const INVALIDA_FROTA = ['frota-*', 'alertas-*']
@@ -56,6 +57,36 @@ export function useGravarManutencao() {
     registar: criador.mutate, editar: atualizador.mutate,
     loading: criador.loading || atualizador.loading,
   }
+}
+
+// oficinas === undefined: a carregar; null: BD sem a reforma da oficina (formulário antigo)
+export function useOficinas() {
+  const { data, loading, reload } = useAsync(listarOficinas, [],
+    { cacheKey: 'frota-oficinas', cacheTtl: 60_000, errorMsg: 'Não foi possível carregar as oficinas' })
+  return { oficinas: data, loading, reload }
+}
+
+export function useCriarOficina() {
+  const { mutate: criar, loading } = useMutation(criarOficina, 'Erro ao criar a oficina', { invalidates: ['frota-oficinas'] })
+  return { criar, loading }
+}
+
+export function usePecasDisponiveis(ativo: boolean) {
+  const { data, loading, error } = useAsync(listarPecasDisponiveis, [],
+    { enabled: ativo, cacheKey: 'frota-pecas-disponiveis', cacheTtl: 30_000, errorMsg: 'Não foi possível carregar os artigos do armazém' })
+  return { pecas: data ?? [], loading, error }
+}
+
+// As peças mexem no stock: invalida também as listas do armazém
+export function useRegistarPassagem() {
+  const { mutate: registar, loading } = useMutation(registarPassagem, 'Erro ao registar a manutenção',
+    { invalidates: [...INVALIDA_FROTA, 'armazem-*'] })
+  return { registar, loading }
+}
+
+export function useEditarOficinaFatura() {
+  const { mutate: editar, loading } = useMutation(editarOficinaFatura, 'Erro ao guardar a oficina e a fatura', { invalidates: INVALIDA_FROTA })
+  return { editar, loading }
 }
 
 export function useDefinirEstadoViatura() {

@@ -12,7 +12,8 @@ type T = Pub['Tables']
 
 export type SubtipoEntrada = 'COMPRA' | 'DEVOLUCAO_OBRA' | 'PROPRIO_ENCIVIL' | 'ACERTO'
 export type SubtipoSaida = 'OBRA' | 'VENDA' | 'QUEBRA'
-export type SubtipoMovimento = SubtipoEntrada | SubtipoSaida | 'INVENTARIO'
+// VIATURA: peças tiradas pela oficina da Frota (frota_registar_passagem); não se escolhe no armazém
+export type SubtipoMovimento = SubtipoEntrada | SubtipoSaida | 'INVENTARIO' | 'VIATURA'
 
 type Com<Tab extends keyof T, Extra> = Omit<T[Tab], 'Row' | 'Insert' | 'Update'> & {
   Row: T[Tab]['Row'] & Extra

@@ -86,6 +86,16 @@ export function CustosOficina() {
             <p className="text-sm text-muted-foreground">
               {custos.intervencoes} {custos.intervencoes === 1 ? 'intervenção' : 'intervenções'} · {formatarData(intervalo.desde)} a {formatarData(intervalo.ate)}
             </p>
+            {custos.externo != null && custos.pecas != null && custos.intervencoes > 0 && (
+              <p className="text-sm text-muted-foreground" data-testid="custos-divisao">
+                Serviços externos {formatarEuros(custos.externo)} · Peças do armazém {formatarEuros(custos.pecas)}
+              </p>
+            )}
+            {custos.faturasViatura != null && custos.faturasViatura > 0 && (
+              <p className="text-xs text-muted-foreground mt-1" data-testid="custos-faturas">
+                Para conferir: {formatarEuros(custos.faturasViatura)} em faturas classificadas para viaturas no mesmo período.
+              </p>
+            )}
             {custos.semCusto > 0 && (
               <p className="text-xs text-warning mt-1">
                 {custos.semCusto} sem custo indicado: o total real pode ser maior.

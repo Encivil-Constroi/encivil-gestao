@@ -20,6 +20,7 @@ type LinhaRow = {
   movimento_id: string | null
   created_at: string
   produtos?: { nome: string } | null
+  veiculo_id?: string | null  // 20261221120000
 }
 
 type FaturaRow = {
@@ -64,6 +65,7 @@ function toLinha(row: LinhaRow): LinhaFatura {
     confianca:    row.confianca     != null ? Number(row.confianca)     : undefined,
     lancado:      row.lancado,
     movimentoId:  row.movimento_id  ?? undefined,
+    veiculoId:    row.veiculo_id    ?? undefined,
   }
 }
 
@@ -129,6 +131,8 @@ export async function buscarFatura(id: string): Promise<FaturaFornecedor> {
     .single()
   if (error) throw error
   const fatura = toFatura(data as FaturaRow)
+  // Sem a migration 20261221120000 as linhas não trazem veiculo_id e o destino VIATURA não existe
+  fatura.suportaViatura = ((data as FaturaRow).linhas_fatura ?? []).some(l => 'veiculo_id' in l)
 
   // Gerar URL assinada (5 minutos) para visualização do PDF/imagem
   if (fatura.ficheiroPatch) {
@@ -214,10 +218,24 @@ export async function extrairFatura(id: string): Promise<ExtrairFaturaResult> {
 }
 
 export type ClassificarLinhaInput = {
-  id:         string
-  destino:    DestinoLinha
-  artigo_id?: string
-  confianca:  number
+  id:          string
+  destino:     DestinoLinha
+  artigo_id?:  string
+  veiculo_id?: string
+  confianca:   number
+}
+
+export type ViaturaSimples = { id: string; nome: string; identificacao: string | null }
+
+export async function listarViaturasSimples(): Promise<ViaturaSimples[]> {
+  const { data, error } = await supabase
+    .from('comb_veiculos')
+    .select('id, nome, identificacao')
+    .eq('ativo', true)
+    .order('nome', { ascending: true })
+    .order('id', { ascending: true })
+  if (error) throw error
+  return data ?? []
 }
 
 export async function classificarFatura(

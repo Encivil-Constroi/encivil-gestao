@@ -45,6 +45,9 @@ vi.mock('@/features/frota/services/manutencaoService', () => ({
   carregarContextoViatura: (id: string) => mocks.carregarContexto(id),
   carregarManutencao: async () => mocks.paraEditar,
   editarManutencao: mocks.editar,
+  // BD sem a reforma da oficina: formulário antigo (oficina em texto livre, uma chamada por linha)
+  listarOficinas: async () => null,
+  registarPassagem: vi.fn(), editarOficinaFatura: vi.fn(), criarOficina: vi.fn(), listarPecasDisponiveis: async () => [],
 }))
 
 import { toast } from 'sonner'

@@ -20,6 +20,7 @@ vi.mock('@/features/faturas/services/faturasService', () => ({
   buscarFatura: m.buscar,
   lancarFatura: m.lancar,
   classificarFatura: m.classificar,
+  listarViaturasSimples: async () => [{ id: 'v1', nome: 'Carrinha', identificacao: '11-AA-11' }],
 }))
 vi.mock('@/features/faturas/components/DadosFiscaisForm', () => ({ DadosFiscaisForm: () => null }))
 vi.mock('@/integrations/supabase/client', () => ({
@@ -82,6 +83,41 @@ describe('ClassificarFaturaPage', () => {
     await waitFor(() => expect(btn).not.toBeDisabled())
     const selects = screen.getAllByRole('combobox')
     fireEvent.change(selects[0], { target: { value: 'OBRA' } })
+    expect(btn).toBeDisabled()
+  })
+})
+
+describe('ClassificarFaturaPage — destino Viatura (oficina)', () => {
+  const linhaOficina = { id: 'l2', descricao: 'Mão de obra', destino: 'SERVICO', confianca: 0.5, lancado: false }
+
+  it('BD sem o destino Viatura: a opção não aparece', async () => {
+    m.buscar.mockResolvedValue({ ...faturaCom([linhaOficina]), estado: 'EXTRAIDA' })
+    render(<ClassificarFaturaPage />)
+    const destino = await screen.findByRole('combobox', { name: 'Destino — Mão de obra' })
+    expect(Array.from((destino as HTMLSelectElement).options).map(o => o.value)).not.toContain('VIATURA')
+  })
+
+  it('Viatura pede a viatura; sem ela não guarda, com ela envia veiculo_id', async () => {
+    m.buscar.mockResolvedValue({ ...faturaCom([linhaOficina]), estado: 'EXTRAIDA', suportaViatura: true })
+    render(<ClassificarFaturaPage />)
+    const destino = await screen.findByRole('combobox', { name: 'Destino — Mão de obra' })
+    fireEvent.change(destino, { target: { value: 'VIATURA' } })
+    fireEvent.click(screen.getByRole('button', { name: /Guardar Classificação/ }))
+    expect(m.toastError).toHaveBeenCalledWith('Escolha a viatura das linhas com destino Viatura.')
+    expect(m.classificar).not.toHaveBeenCalled()
+
+    const viatura = await screen.findByRole('combobox', { name: 'Viatura — Mão de obra' })
+    await screen.findByRole('option', { name: '11-AA-11 · Carrinha' })
+    fireEvent.change(viatura, { target: { value: 'v1' } })
+    fireEvent.click(screen.getByRole('button', { name: /Guardar Classificação/ }))
+    await waitFor(() => expect(m.classificar).toHaveBeenCalledTimes(1))
+    expect(m.classificar.mock.calls[0][1]).toEqual([{ id: 'l2', destino: 'VIATURA', artigo_id: undefined, veiculo_id: 'v1', confianca: 0.9 }])
+  })
+
+  it('Lançar fica desativado com linha Viatura sem viatura', async () => {
+    m.buscar.mockResolvedValue(faturaCom([{ ...linhaOficina, destino: 'VIATURA', confianca: 0.9 }]))
+    render(<ClassificarFaturaPage />)
+    const btn = await screen.findByRole('button', { name: /Lançar em Stock/ })
     expect(btn).toBeDisabled()
   })
 })

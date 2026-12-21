@@ -20,7 +20,7 @@ export const SUBTIPOS_SAIDA: OpcaoSubtipo<SubtipoSaida>[] = [
 
 const ROTULO: Record<SubtipoMovimento, string> = {
   COMPRA: 'Compra', DEVOLUCAO_OBRA: 'Devolução de obra', PROPRIO_ENCIVIL: 'Stock próprio', ACERTO: 'Acerto',
-  INVENTARIO: 'Inventário', OBRA: 'Saída para obra', VENDA: 'Venda', QUEBRA: 'Quebra / perda',
+  INVENTARIO: 'Inventário', OBRA: 'Saída para obra', VENDA: 'Venda', QUEBRA: 'Quebra / perda', VIATURA: 'Saída para viatura (oficina)',
 }
 
 export function rotuloMovimento(tipo: MovementType, subtipo: SubtipoMovimento | null): string {
@@ -30,7 +30,7 @@ export function rotuloMovimento(tipo: MovementType, subtipo: SubtipoMovimento | 
 
 export function tipoDoSubtipo(s: SubtipoMovimento): MovementType {
   if (s === 'INVENTARIO') return 'ajuste'
-  return (['OBRA', 'VENDA', 'QUEBRA'] as SubtipoMovimento[]).includes(s) ? 'saida' : 'entrada'
+  return (['OBRA', 'VENDA', 'QUEBRA', 'VIATURA'] as SubtipoMovimento[]).includes(s) ? 'saida' : 'entrada'
 }
 
 export function ehSubtipoEntrada(v: string | null): v is SubtipoEntrada | 'INVENTARIO' {

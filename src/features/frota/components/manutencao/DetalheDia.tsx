@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { X, Pencil, User } from 'lucide-react'
 import { primeiraMaiuscula } from '@/app/lib/format'
 import { useDiaDaViatura } from '../../hooks/useManutencao'
-import { diferencas, formatarDataHora, formatarLeitura, nomeDoDia, tituloManutencao, totalCusto } from '../../lib/manutencao'
+import { custoLinha, diferencas, formatarDataHora, formatarLeitura, nomeDoDia, temCusto, tituloManutencao, totalCusto } from '../../lib/manutencao'
+import { urlFotoDocumento } from '../../lib/fotosFrota'
 import type { ItemCatalogoRow } from '../../db'
 import { botaoSecundario, formatarEuros } from '../ui'
 
@@ -66,8 +67,23 @@ export function DetalheDia({ veiculoId, nomeViatura, data, catalogo, podeEditar,
                   <div><dt className="text-xs text-muted-foreground">{m.unidade_contador === 'horas' ? 'Horas' : 'Quilómetros'}</dt>
                     <dd>{formatarLeitura(m.km_na_altura, m.unidade_contador)}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Custo</dt>
-                    <dd>{m.custo != null ? formatarEuros(Number(m.custo)) : '—'}</dd></div>
+                    <dd>{temCusto(m) ? formatarEuros(custoLinha(m)) : '—'}
+                      {Number(m.custo_pecas ?? 0) > 0 && (
+                        <span className="block text-xs text-muted-foreground">
+                          {m.custo != null && `serviço ${formatarEuros(Number(m.custo))} + `}peças do armazém {formatarEuros(Number(m.custo_pecas))}
+                        </span>
+                      )}
+                    </dd></div>
                   <div><dt className="text-xs text-muted-foreground">Oficina</dt><dd>{m.oficina ?? '—'}</dd></div>
+                  {(m.fatura_numero || m.fatura_foto_path) && (
+                    <div className="col-span-2"><dt className="text-xs text-muted-foreground">Fatura</dt>
+                      <dd>{m.fatura_numero ?? 'sem número'}
+                        {m.fatura_foto_path && (
+                          <a href={urlFotoDocumento(m.fatura_foto_path) ?? undefined} target="_blank" rel="noreferrer"
+                            className="ml-2 text-primary font-medium hover:underline">Ver foto</a>
+                        )}
+                      </dd></div>
+                  )}
                   <div><dt className="text-xs text-muted-foreground">Condutor</dt><dd>{m.condutor_nome ?? '—'}</dd></div>
                 </dl>
 

@@ -27,6 +27,7 @@ No topo: **Entrada** e **Saída** (admin, gestor, armazém).
 | Para obra | obra **em execução** | −stock; conta no custo da obra |
 | Venda comercial | cliente, preço de venda opcional, n.º fatura | −stock; não conta como custo de obra |
 | Quebra / perda | — | −stock |
+| Para viatura (oficina) | feita na **Frota**, ao registar a manutenção (não aparece aqui) | −stock; custo da oficina dessa viatura, não da obra (`frota_registar_passagem`, desde 2026-12-21) |
 
 Nunca deixa o stock abaixo de zero. Tudo atómico numa RPC
 (`registar_movimento_armazem`), com o mesmo bloqueio e histórico de sempre.

@@ -65,7 +65,8 @@ describe('frota_custos_oficina', () => {
 
   it('período sem manutenções devolve zeros e listas vazias (nunca null)', async () => {
     const r = await resumo(admin, '2020-01-01', '2020-12-31')
-    expect(r).toEqual({ total: 0, intervencoes: 0, sem_custo: 0, por_viatura: [], por_tipo: [] })
+    // 20261221120000 acrescenta externo, pecas e faturas_viatura: também a zero
+    expect(r).toEqual({ total: 0, intervencoes: 0, sem_custo: 0, por_viatura: [], por_tipo: [], externo: 0, pecas: 0, faturas_viatura: 0 })
   })
 
   it('soma tudo, sem o corte de 1000 linhas da API', async () => {

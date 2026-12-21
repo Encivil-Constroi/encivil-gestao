@@ -68,6 +68,16 @@ export type ManutencaoRow = {
   condutor_id: string | null
   criado_por: string | null
   criado_em: string
+  // 20261221120000 (ausentes numa BD sem a reforma da oficina)
+  oficina_id?: string | null
+  fatura_numero?: string | null
+  fatura_foto_path?: string | null
+}
+
+export type OficinaRow = { id: string; nome: string; interna: boolean; ativo: boolean }
+
+export type PecaDisponivelRow = {
+  id: string; codigo: string | null; nome: string; unidade: string; stock_atual: number; custo_unitario: number
 }
 
 export type ItemChecklistGravado = {
@@ -199,6 +209,10 @@ export type HistoricoManutencaoRow = {
   registado_em: string
   editado_por: string | null
   editado_em: string | null
+  // 20261221120000
+  custo_pecas?: number | null
+  fatura_numero?: string | null
+  fatura_foto_path?: string | null
 }
 
 // Colunas de comb_veiculos acrescentadas pela migration 20261002000000
@@ -243,6 +257,10 @@ export type CustosOficinaRpc = {
   total: number | string
   intervencoes: number
   sem_custo: number
+  // 20261221120000
+  externo?: number | string
+  pecas?: number | string
+  faturas_viatura?: number | string
   por_viatura: { veiculo_id: string; nome: string; identificacao: string | null; total: number | string; intervencoes: number }[]
   por_tipo: { item_id: string | null; rotulo: string; total: number | string; intervencoes: number }[]
 }
@@ -255,6 +273,7 @@ export type FrotaDatabase = {
       frota_veiculo_itens:        Tabela<VeiculoItemRow>
       veiculo_atribuicoes:        Tabela<AtribuicaoRow>
       veiculo_manutencoes:        Tabela<ManutencaoRow>
+      frota_oficinas:             Tabela<OficinaRow, { nome: string }>
       veiculo_checklists:         Tabela<ChecklistRow>
       frota_alerta_destinatarios: Tabela<DestinatarioRow, { user_id: string }>
       comb_veiculos:              Tabela<VeiculoFrotaRow>
@@ -330,6 +349,20 @@ export type FrotaDatabase = {
       frota_historico_manutencoes: {
         Args: { p_veiculo_id?: string | null; p_desde?: string | null; p_ate?: string | null; p_limite?: number }
         Returns: HistoricoManutencaoRow[]
+      }
+      frota_pecas_disponiveis: { Args: Record<string, never>; Returns: PecaDisponivelRow[] }
+      frota_registar_passagem: {
+        Args: {
+          p_veiculo_id: string; p_data: string; p_km: number | null; p_oficina_id: string | null
+          p_fatura_numero: string | null; p_fatura_foto_path: string | null; p_observacoes: string | null
+          p_linhas: { item_id: string | null; descricao: string | null; custo: number | null; atualiza: boolean; proxima_data: string | null }[]
+          p_pecas: { produto_id: string; quantidade: number }[]
+        }
+        Returns: { ids: string[] }
+      }
+      frota_editar_oficina_fatura: {
+        Args: { p_id: string; p_oficina_id: string | null; p_fatura_numero: string | null; p_fatura_foto_path: string | null }
+        Returns: undefined
       }
       frota_custos_oficina: { Args: { p_desde: string; p_ate: string }; Returns: CustosOficinaRpc }
       frota_listar_entregas: { Args: { p_veiculo_id?: string | null; p_limite?: number }; Returns: EntregaRow[] }

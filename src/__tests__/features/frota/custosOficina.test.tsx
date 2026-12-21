@@ -31,7 +31,7 @@ function abrir() {
 }
 
 const dados: Custos = {
-  total: 1450.5, intervencoes: 9, semCusto: 2,
+  total: 1450.5, intervencoes: 9, semCusto: 2, externo: 1200, pecas: 250.5, faturasViatura: 980,
   porViatura: [
     { veiculoId: 'g', nome: 'Giratória', identificacao: 'GIR-01', total: 1000, intervencoes: 3 },
     { veiculoId: 'c', nome: 'Carrinha', identificacao: null, total: 450.5, intervencoes: 6 },
@@ -61,6 +61,19 @@ describe('CustosOficina', () => {
     expect(mocks.pedidos.at(-1)).toEqual({ desde: '2026-12-01', ate: '2026-12-21' })
   })
 
+  it('divide serviços externos e peças do armazém e mostra a conferência com as faturas', () => {
+    abrir()
+    expect(euros(screen.getByTestId('custos-divisao').textContent ?? '')).toBe('Serviços externos 1200,00 € · Peças do armazém 250,50 €')
+    expect(euros(screen.getByTestId('custos-faturas').textContent ?? '')).toMatch(/980,00 € em faturas classificadas para viaturas/)
+  })
+
+  it('BD só com a 1.ª migration: sem divisão nem conferência', () => {
+    mocks.custos = { ...dados, externo: null, pecas: null, faturasViatura: null }
+    abrir()
+    expect(screen.queryByTestId('custos-divisao')).toBeNull()
+    expect(screen.queryByTestId('custos-faturas')).toBeNull()
+  })
+
   it('lista por viatura (com ligação à ficha) e por tipo', () => {
     abrir()
     const viaturas = within(screen.getByRole('list', { name: 'Custo por viatura' }))
@@ -81,7 +94,7 @@ describe('CustosOficina', () => {
   })
 
   it('período sem manutenções diz isso, sem listas', () => {
-    mocks.custos = { total: 0, intervencoes: 0, semCusto: 0, porViatura: [], porTipo: [] }
+    mocks.custos = { total: 0, intervencoes: 0, semCusto: 0, externo: 0, pecas: 0, faturasViatura: 0, porViatura: [], porTipo: [] }
     abrir()
     expect(screen.getByText('Sem manutenções neste período.')).toBeTruthy()
     expect(screen.queryByRole('list', { name: 'Custo por viatura' })).toBeNull()

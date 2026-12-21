@@ -504,7 +504,7 @@ export interface FormacaoColaborador {
 // ── Fase 6 — Faturas de Fornecedor ────────────────────────────────────────────
 
 export type EstadoFatura   = 'RECEBIDA' | 'EXTRAIDA' | 'CLASSIFICADA' | 'LANCADA';
-export type DestinoLinha   = 'ARMAZEM'  | 'OBRA'     | 'SERVICO'      | 'DESCONHECIDO';
+export type DestinoLinha   = 'ARMAZEM'  | 'OBRA'     | 'SERVICO'      | 'VIATURA' | 'DESCONHECIDO';
 
 export interface LinhaFatura {
   id: string;
@@ -521,6 +521,7 @@ export interface LinhaFatura {
   confianca?: number;   // 0–1; ≥ 0.8 = auto-classificado com confiança
   lancado: boolean;
   movimentoId?: string;
+  veiculoId?: string;   // destino VIATURA (custo da oficina dessa viatura)
 }
 
 export interface FaturaFornecedor {
@@ -536,6 +537,7 @@ export interface FaturaFornecedor {
   estado: EstadoFatura;
   ficheiroPatch?: string;   // path no storage (para URL assinada)
   ficheiroUrl?: string;     // URL assinada temporária (não persistida)
+  suportaViatura?: boolean; // BD com o destino VIATURA (20261221120000)
   obraId?: string;
   obraNome?: string;
   observacoes?: string;

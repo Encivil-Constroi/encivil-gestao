@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  TIPO_OUTRO, filtrarHistorico, periodoCustos, PERIODOS_CUSTOS, agruparPorDia, totalCusto, diferencas, periodoMes, periodoAno, linhasExportacao, formatarLeitura,
+  TIPO_OUTRO, filtrarHistorico, periodoCustos, custoLinha, temCusto, PERIODOS_CUSTOS, agruparPorDia, totalCusto, diferencas, periodoMes, periodoAno, linhasExportacao, formatarLeitura,
 } from '@/features/frota/lib/manutencao'
 import type { HistoricoManutencaoRow } from '@/features/frota/db'
 
@@ -37,6 +37,22 @@ describe('agruparPorDia e totais', () => {
     expect(g[1].linhas.map(l => l.id)).toEqual(['a', 'c'])
     expect(g[1].custo).toBe(80)
     expect(totalCusto([a, b, c])).toBe(92.5)
+  })
+})
+
+describe('custo com peças do armazém', () => {
+  it('custo da linha = serviço externo + peças; sem nenhum dos dois não tem custo', () => {
+    expect(custoLinha({ custo: 80, custo_pecas: 25 })).toBe(105)
+    expect(custoLinha({ custo: null, custo_pecas: 25 })).toBe(25)
+    expect(temCusto({ custo: null, custo_pecas: 0 })).toBe(false)
+    expect(temCusto({ custo: null })).toBe(false)
+    expect(temCusto({ custo: 0 })).toBe(true)
+    expect(totalCusto([{ custo: 80, custo_pecas: 25 }, { custo: null, custo_pecas: 10 }])).toBe(115)
+  })
+
+  it('exportação separa serviço externo, peças, total e nº da fatura', () => {
+    const [x] = linhasExportacao([linha({ custo: null, custo_pecas: 37.5, fatura_numero: 'FT 1' })])
+    expect(x).toMatchObject({ 'Serviço externo (€)': '', 'Peças do armazém (€)': 37.5, 'Total (€)': 37.5, 'Nº da fatura': 'FT 1' })
   })
 })
 
@@ -96,7 +112,7 @@ describe('diferencas', () => {
 describe('exportação e leituras', () => {
   it('uma linha por intervenção, com quem registou e quem corrigiu', () => {
     const [x] = linhasExportacao([linha({ item_rotulo: 'Óleo', custo: 80, editado_por: 'Ana', editado_em: '2026-09-11T09:00:00Z' })])
-    expect(x).toMatchObject({ 'Data': '10/09/2026', 'Tipo': 'Óleo', 'Custo (€)': 80, 'Registado por': 'Carlos', 'Editado por': 'Ana' })
+    expect(x).toMatchObject({ 'Data': '10/09/2026', 'Tipo': 'Óleo', 'Serviço externo (€)': 80, 'Peças do armazém (€)': '', 'Total (€)': 80, 'Registado por': 'Carlos', 'Editado por': 'Ana' })
   })
   it('horas nas máquinas', () => {
     expect(formatarLeitura(1500, 'horas')).toMatch(/h$/)

@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase } from '@/integrations/supabase/client'
 import {
   frotaDb,
-  type HistoricoManutencaoRow, type ManutencaoRow, type VeiculoItemRow, type ChecklistRow,
+  type HistoricoManutencaoRow, type ManutencaoRow, type OficinaRow, type PecaDisponivelRow, type VeiculoItemRow, type ChecklistRow,
   type VeiculoFrotaRow, type LinhaTempoRow, type FrotaDatabase,
 } from '../db'
 
@@ -37,6 +37,10 @@ export type CustosOficina = {
   total: number
   intervencoes: number
   semCusto: number
+  // null numa BD sem a reforma da oficina (20261221120000)
+  externo: number | null
+  pecas: number | null
+  faturasViatura: number | null
   porViatura: { veiculoId: string; nome: string; identificacao: string | null; total: number; intervencoes: number }[]
   porTipo: { itemId: string | null; rotulo: string; total: number; intervencoes: number }[]
 }
@@ -51,6 +55,9 @@ export async function custosOficina(p: { desde: string; ate: string }): Promise<
     total: Number(data.total),
     intervencoes: data.intervencoes,
     semCusto: data.sem_custo,
+    externo: data.externo != null ? Number(data.externo) : null,
+    pecas: data.pecas != null ? Number(data.pecas) : null,
+    faturasViatura: data.faturas_viatura != null ? Number(data.faturas_viatura) : null,
     porViatura: data.por_viatura.map(v => ({
       veiculoId: v.veiculo_id, nome: v.nome, identificacao: v.identificacao, total: Number(v.total), intervencoes: v.intervencoes,
     })),
@@ -100,7 +107,8 @@ export async function carregarDia(veiculoId: string, data: string): Promise<DiaD
   return { manutencoes, edicoes }
 }
 
-const SELECT_MANUTENCAO = 'id, veiculo_id, item_id, descricao, data, km_na_altura, custo, oficina, observacoes, atualiza_proxima, condutor_id, criado_por, criado_em'
+// '*': as colunas da oficina/fatura só existem depois de 20261221120000 e o site sai antes da migration
+const SELECT_MANUTENCAO = '*'
 
 export type ManutencaoParaEditar = { manutencao: ManutencaoRow; edicoes: EdicaoComAutor[] }
 
@@ -139,6 +147,65 @@ export async function editarManutencao(a: {
   const { error } = await frotaDb.rpc('editar_manutencao', {
     p_id: a.id, p_item_id: a.itemId, p_descricao: a.descricao, p_data: a.data,
     p_km: a.km, p_custo: a.custo, p_oficina: a.oficina, p_observacoes: a.observacoes,
+  })
+  if (error) throw error
+  return true
+}
+
+// ── Reforma da oficina (20261221120000) ─────────────────────────────────────
+
+const SEM_TABELA = new Set(['42P01', 'PGRST205'])
+
+// null = BD ainda sem a reforma: o formulário fica como antes (oficina em texto livre)
+export async function listarOficinas(): Promise<OficinaRow[] | null> {
+  const { data, error } = await frotaDb.from('frota_oficinas').select('id, nome, interna, ativo')
+    .order('interna', { ascending: false }).order('nome').order('id')
+  if (error) {
+    if (error.code && SEM_TABELA.has(error.code)) return null
+    throw error
+  }
+  return data ?? []
+}
+
+export async function criarOficina(nome: string): Promise<OficinaRow> {
+  const { data, error } = await frotaDb.from('frota_oficinas').insert({ nome: nome.trim() })
+    .select('id, nome, interna, ativo').single()
+  if (error) {
+    if (error.code === '23505') throw new Error('Já existe uma oficina com esse nome.')
+    throw error
+  }
+  return data
+}
+
+export async function listarPecasDisponiveis(): Promise<PecaDisponivelRow[]> {
+  const { data, error } = await frotaDb.rpc('frota_pecas_disponiveis')
+  if (error) throw error
+  return (data ?? []).map(p => ({ ...p, stock_atual: Number(p.stock_atual), custo_unitario: Number(p.custo_unitario) }))
+}
+
+export type LinhaPassagem = { itemId: string | null; descricao: string | null; custo: number | null; atualiza: boolean; proximaData: string | null }
+
+// Uma passagem pela oficina numa só transação: trabalhos, oficina, fatura e peças do armazém
+export async function registarPassagem(a: {
+  veiculoId: string; data: string; km: number | null; oficinaId: string | null
+  faturaNumero: string | null; faturaFotoPath: string | null; observacoes: string | null
+  linhas: LinhaPassagem[]; pecas: { produtoId: string; quantidade: number }[]
+}): Promise<string[]> {
+  const { data, error } = await frotaDb.rpc('frota_registar_passagem', {
+    p_veiculo_id: a.veiculoId, p_data: a.data, p_km: a.km, p_oficina_id: a.oficinaId,
+    p_fatura_numero: a.faturaNumero, p_fatura_foto_path: a.faturaFotoPath, p_observacoes: a.observacoes,
+    p_linhas: a.linhas.map(l => ({ item_id: l.itemId, descricao: l.descricao, custo: l.custo, atualiza: l.atualiza, proxima_data: l.proximaData })),
+    p_pecas: a.pecas.map(p => ({ produto_id: p.produtoId, quantidade: p.quantidade })),
+  })
+  if (error) throw error
+  return data.ids
+}
+
+export async function editarOficinaFatura(a: {
+  id: string; oficinaId: string | null; faturaNumero: string | null; faturaFotoPath: string | null
+}): Promise<true> {
+  const { error } = await frotaDb.rpc('frota_editar_oficina_fatura', {
+    p_id: a.id, p_oficina_id: a.oficinaId, p_fatura_numero: a.faturaNumero, p_fatura_foto_path: a.faturaFotoPath,
   })
   if (error) throw error
   return true

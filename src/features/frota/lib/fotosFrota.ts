@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client'
 import { reduzirFoto } from '@/app/lib/reduzirFoto'
 
-// Bucket "frota-docs": viaturas/<viatura>/<seguro_|ipo_><n>.<ext> (política foto_frota_doc_valida).
+// Bucket "frota-docs": viaturas/<viatura>/<seguro_|ipo_|fatura_><n>.<ext> (política foto_frota_doc_valida).
 // A viatura pode ainda não existir: o id gera-se no browser e é o mesmo do INSERT.
 const BUCKET = 'frota-docs'
 
@@ -9,7 +9,7 @@ const EXT: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif',
 }
 
-export type DocumentoFoto = 'seguro' | 'ipo'
+export type DocumentoFoto = 'seguro' | 'ipo' | 'fatura'
 
 export function caminhoFotoDocumento(viaturaId: string, doc: DocumentoFoto, mime: string, agora = Date.now()): { caminho: string; contentType: string } {
   const ext = EXT[mime] ?? 'jpg'

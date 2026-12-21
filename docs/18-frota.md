@@ -40,18 +40,24 @@ abastecimentos, com quem fez cada um.
 ## Manutenção (gerida pelo mecânico chefe)
 
 Registar: viatura por matrícula (puxa a última revisão e a leitura atual), data, km/horas,
-**tipo da lista do catálogo ou "outro"**, custo, oficina, observações. **Editar** corrige
+**tipo da lista do catálogo ou "outro"**, custo, oficina, observações.
+Desde 2026-12-21 (reforma da oficina, `docs/superpowers/specs/2026-12-21-oficina-custos-design.md`): **oficina da lista**
+(com "Oficina própria" interna e "+ Nova oficina"), **nº e foto da fatura** numa oficina externa, e **peças do armazém**
+(saem do stock para a viatura, com o custo do artigo). O mecânico é fixo: não há custo-hora. Tudo numa só transação
+(`frota_registar_passagem`). Custo de uma intervenção = serviço externo + peças. **Editar** corrige
 o registo e guarda antes/depois e quem corrigiu. O histórico filtra por viatura, período e
 tipo; abre o que foi feito nesse dia, com o utilizador; exporta Excel. Uma revisão
 periódica atualiza sozinha a "última revisão" da viatura.
 
 ## Custos da oficina (2026-12-21)
 
-Bloco na Visão geral com o custo das manutenções no período (este mês, mês anterior, este ano, últimos 12 meses):
+Bloco na Visão geral com o custo das manutenções (serviço externo + peças do armazém) no período (este mês, mês anterior, este ano, últimos 12 meses):
 total, número de intervenções, quantas não têm custo indicado (o total real pode ser maior), custo por viatura (liga
 à ficha) e por tipo do catálogo (trabalho avulso = "Outros trabalhos"). Somado no servidor pela RPC
 `frota_custos_oficina(desde, ate)` (migration `20261221090000_frota_custos_oficina.sql`): sem corte de 1000 linhas.
 Vê quem vê o histórico (todos menos o motorista). Sem a migration aplicada, o bloco não aparece e o resto funciona.
+Com `20261221120000`: divide serviços externos e peças, não marca como "sem custo" um trabalho da oficina própria sem
+peças, e mostra para conferência o total das linhas de faturas classificadas como **Viatura** (não somado).
 As datas dos períodos e o "hoje" da Frota contam sempre pelo dia de Lisboa (`hojeIso` → `hojeLisboa`).
 
 ## Permissões
@@ -89,4 +95,4 @@ A viatura atribuída ao colaborador (conta ligada) pré-preenche o pedido de com
 **UI (2026-11):** cabeçalho `PageHeader`, `SeparadoresNav`, chips `FiltroChips` com contagem e datas por extenso (`docs/06-ux-ui.md`).
 Prazos de revisão/seguro/IPO calculados em `src/app/lib/prazoFrota.ts`.
 
-**Testes:** `supabase/tests/frota.test.mjs`, `frota-completa.test.mjs`, `frota-custos-oficina.test.mjs`; `src/__tests__/features/frota/`.
+**Testes:** `supabase/tests/frota.test.mjs`, `frota-completa.test.mjs`, `frota-custos-oficina.test.mjs`, `frota-oficina-reforma.test.mjs`; `src/__tests__/features/frota/`.

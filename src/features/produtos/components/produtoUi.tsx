@@ -94,6 +94,7 @@ const ROTULO_SUBTIPO: Record<SubtipoMovimento, string> = {
   VENDA: 'Venda',
   QUEBRA: 'Quebra',
   INVENTARIO: 'Inventário',
+  VIATURA: 'Para viatura (oficina)',
 }
 
 const ROTULO_TIPO: Record<MovementType, string> = { entrada: 'Entrada', saida: 'Saída', ajuste: 'Ajuste' }
