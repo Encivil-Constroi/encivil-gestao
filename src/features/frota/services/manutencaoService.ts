@@ -5,6 +5,7 @@ import {
   type HistoricoManutencaoRow, type ManutencaoRow, type OficinaRow, type PecaDisponivelRow, type VeiculoItemRow, type ChecklistRow,
   type VeiculoFrotaRow, type LinhaTempoRow, type FrotaDatabase,
 } from '../db'
+import { resumoCustos } from '../lib/manutencao'
 
 export type EdicaoRow = {
   id: string
@@ -62,6 +63,47 @@ export async function custosOficina(p: { desde: string; ate: string }): Promise<
       veiculoId: v.veiculo_id, nome: v.nome, identificacao: v.identificacao, total: Number(v.total), intervencoes: v.intervencoes,
     })),
     porTipo: data.por_tipo.map(t => ({ itemId: t.item_id, rotulo: t.rotulo, total: Number(t.total), intervencoes: t.intervencoes })),
+  }
+}
+
+export type FaturaViatura = { faturaId: string; fornecedor: string; numero: string | null; data: string; total: number }
+
+export type CustoViatura = {
+  oficinaExterno: number
+  oficinaPecas: number
+  intervencoes: number
+  // null numa BD sem 20261222090000: a ficha mostra só a oficina, como antes
+  combustivel: number | null
+  litros: number | null
+  abastecimentos: number | null
+  leituraInicio: number | null
+  leituraFim: number | null
+  unidade: string | null
+  faturas: FaturaViatura[]
+}
+
+export async function custoViatura(veiculoId: string, p: { desde: string; ate: string }): Promise<CustoViatura> {
+  const { data, error } = await frotaDb.rpc('frota_custo_viatura', { p_veiculo_id: veiculoId, p_desde: p.desde, p_ate: p.ate })
+  if (error) {
+    if (!(error.code && RPC_INEXISTENTE.has(error.code))) throw error
+    const r = resumoCustos(await listarHistorico({ veiculoId, desde: p.desde, ate: p.ate }))
+    return {
+      oficinaExterno: r.externo, oficinaPecas: r.pecas, intervencoes: r.intervencoes,
+      combustivel: null, litros: null, abastecimentos: null, leituraInicio: null, leituraFim: null, unidade: null, faturas: [],
+    }
+  }
+  const num = (v: number | string | null) => (v == null ? null : Number(v))
+  return {
+    oficinaExterno: Number(data.oficina_externo),
+    oficinaPecas: Number(data.oficina_pecas),
+    intervencoes: data.intervencoes,
+    combustivel: Number(data.combustivel),
+    litros: Number(data.litros),
+    abastecimentos: data.abastecimentos,
+    leituraInicio: num(data.leitura_inicio),
+    leituraFim: num(data.leitura_fim),
+    unidade: data.unidade,
+    faturas: data.faturas.map(f => ({ faturaId: f.fatura_id, fornecedor: f.fornecedor, numero: f.numero, data: f.data, total: Number(f.total) })),
   }
 }
 
@@ -172,6 +214,17 @@ export async function criarOficina(nome: string): Promise<OficinaRow> {
     .select('id, nome, interna, ativo').single()
   if (error) {
     if (error.code === '23505') throw new Error('Já existe uma oficina com esse nome.')
+    throw error
+  }
+  return data
+}
+
+// Renomear/desativar só pela função (a oficina própria não se desativa)
+export async function atualizarOficina(a: { id: string; nome: string; ativo: boolean }): Promise<OficinaRow> {
+  const { data, error } = await frotaDb.rpc('frota_atualizar_oficina', { p_id: a.id, p_nome: a.nome.trim(), p_ativo: a.ativo })
+  if (error) {
+    if (error.code === '23505') throw new Error('Já existe uma oficina com esse nome.')
+    if (error.code && RPC_INEXISTENTE.has(error.code)) throw new Error('Ainda não é possível alterar oficinas: falta atualizar a base de dados.')
     throw error
   }
   return data

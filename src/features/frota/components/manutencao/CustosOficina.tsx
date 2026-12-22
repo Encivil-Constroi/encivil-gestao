@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { ChevronRight, Euro } from 'lucide-react'
+import { ChevronRight, Download, Euro } from 'lucide-react'
+import { toast } from 'sonner'
 import { FiltroChips } from '@/app/components/FiltroChips'
+import { exportarXlsxMultiFolha } from '@/app/lib/exportXlsx'
 import { formatarData } from '@/app/lib/prazoFrota'
 import { useCustosOficina } from '../../hooks/useManutencao'
 import { hojeIso } from '../../lib/frota'
-import { PERIODOS_CUSTOS, periodoCustos, type PeriodoCustos } from '../../lib/manutencao'
+import { PERIODOS_CUSTOS, folhasCustosOficina, periodoCustos, type PeriodoCustos } from '../../lib/manutencao'
 import { Seccao, Vazio, botaoSecundario, formatarEuros } from '../ui'
 
 const LIMITE_LINHAS = 5
@@ -55,9 +57,22 @@ export function CustosOficina() {
   const [periodo, setPeriodo] = useState<PeriodoCustos>('MES')
   const intervalo = useMemo(() => periodoCustos(periodo, hojeIso()), [periodo])
   const { custos, loading, error, reload } = useCustosOficina(intervalo)
+  const [aExportar, setAExportar] = useState(false)
 
   // BD ainda sem a função (migration por aplicar): o bloco simplesmente não existe
   if (custos === null) return null
+
+  const exportar = async () => {
+    if (!custos) return
+    setAExportar(true)
+    try {
+      await exportarXlsxMultiFolha(folhasCustosOficina(custos, intervalo), `custos_oficina_${intervalo.desde}_${intervalo.ate}`)
+    } catch {
+      toast.error('Não foi possível exportar o Excel.')
+    } finally {
+      setAExportar(false)
+    }
+  }
 
   const porViatura: Linha[] = (custos?.porViatura ?? []).map(v => ({
     chave: v.veiculoId, rotulo: v.identificacao ?? v.nome, detalhe: v.identificacao ? v.nome : undefined,
@@ -103,10 +118,15 @@ export function CustosOficina() {
             )}
           </div>
           {custos.intervencoes === 0 ? <Vazio>Sem manutenções neste período.</Vazio> : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <ListaCustos titulo="Custo por viatura" linhas={porViatura} maximo={porViatura[0]?.total ?? 0} />
-              <ListaCustos titulo="Custo por tipo de intervenção" linhas={porTipo} maximo={porTipo[0]?.total ?? 0} />
-            </div>
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <ListaCustos titulo="Custo por viatura" linhas={porViatura} maximo={porViatura[0]?.total ?? 0} />
+                <ListaCustos titulo="Custo por tipo de intervenção" linhas={porTipo} maximo={porTipo[0]?.total ?? 0} />
+              </div>
+              <button type="button" onClick={exportar} disabled={aExportar} className={botaoSecundario}>
+                <Download className="w-4 h-4" aria-hidden="true" /> Exportar Excel
+              </button>
+            </>
           )}
         </>
       )}

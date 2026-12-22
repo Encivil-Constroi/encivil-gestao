@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  TIPO_OUTRO, filtrarHistorico, periodoCustos, custoLinha, resumoCustos, temCusto, PERIODOS_CUSTOS, agruparPorDia, totalCusto, diferencas, periodoMes, periodoAno, linhasExportacao, formatarLeitura,
+  TIPO_OUTRO, filtrarHistorico, periodoCustos, custoLinha, resumoCustos, rotuloSemCusto, custoPorUnidade, folhasCustosOficina, temCusto, PERIODOS_CUSTOS, agruparPorDia, totalCusto, diferencas, periodoMes, periodoAno, linhasExportacao, formatarLeitura,
 } from '@/features/frota/lib/manutencao'
 import type { HistoricoManutencaoRow } from '@/features/frota/db'
 
@@ -141,5 +141,57 @@ describe('exportação e leituras', () => {
   it('horas nas máquinas', () => {
     expect(formatarLeitura(1500, 'horas')).toMatch(/h$/)
     expect(formatarLeitura(null, 'km')).toBe('—')
+  })
+})
+
+describe('oficina própria sem custo', () => {
+  it('rotulo: oficina própria diz "Sem custo"; o resto sem valor fica "—"', () => {
+    expect(rotuloSemCusto(linha({ oficina: 'Oficina própria', oficina_interna: true }))).toBe('Sem custo (oficina própria)')
+    expect(rotuloSemCusto(linha({ oficina: 'Auto Silva', oficina_interna: false }))).toBe('—')
+    expect(rotuloSemCusto(linha({ oficina: 'Auto Silva' }))).toBe('—')
+  })
+
+  it('no Excel a oficina própria sem peças conta 0 € (não fica em branco)', () => {
+    const [x, y] = linhasExportacao([linha({ oficina_interna: true }), linha({ oficina_interna: false })])
+    expect(x['Total (€)']).toBe(0)
+    expect(y['Total (€)']).toBe('')
+  })
+})
+
+describe('custoPorUnidade', () => {
+  it('divide pelo percorrido; sem leituras ou sem andar dá null', () => {
+    expect(custoPorUnidade(300, 20000, 21000)).toBeCloseTo(0.3)
+    expect(custoPorUnidade(300, null, 21000)).toBeNull()
+    expect(custoPorUnidade(300, 21000, 21000)).toBeNull()
+    expect(custoPorUnidade(0, 20000, 21000)).toBe(0)
+  })
+})
+
+describe('folhasCustosOficina (Excel da Visão geral)', () => {
+  it('resumo, por viatura e por tipo, com o período', () => {
+    const folhas = folhasCustosOficina({
+      total: 150, intervencoes: 3, semCusto: 1, externo: 120, pecas: 30, faturasViatura: 100,
+      porViatura: [{ veiculoId: 'v', nome: 'Carrinha', identificacao: '11-AA-11', total: 150, intervencoes: 3 }],
+      porTipo: [{ itemId: null, rotulo: 'Outros trabalhos', total: 150, intervencoes: 3 }],
+    }, { desde: '2026-12-01', ate: '2026-12-22' })
+    expect(folhas.map(f => f.nome)).toEqual(['Resumo', 'Por viatura', 'Por tipo'])
+    expect(folhas[0].linhas).toEqual([
+      { Indicador: 'Período', Valor: '01/12/2026 a 22/12/2026' },
+      { Indicador: 'Total (€)', Valor: 150 },
+      { Indicador: 'Serviços externos (€)', Valor: 120 },
+      { Indicador: 'Peças do armazém (€)', Valor: 30 },
+      { Indicador: 'Intervenções', Valor: 3 },
+      { Indicador: 'Sem custo indicado', Valor: 1 },
+      { Indicador: 'Faturas classificadas para viaturas (€)', Valor: 100 },
+    ])
+    expect(folhas[1].linhas).toEqual([{ 'Matrícula': '11-AA-11', 'Viatura/Máquina': 'Carrinha', 'Intervenções': 3, 'Custo (€)': 150 }])
+    expect(folhas[2].linhas).toEqual([{ 'Tipo de intervenção': 'Outros trabalhos', 'Intervenções': 3, 'Custo (€)': 150 }])
+  })
+
+  it('numa BD sem a reforma não inventa a divisão', () => {
+    const [resumo] = folhasCustosOficina({
+      total: 10, intervencoes: 1, semCusto: 0, externo: null, pecas: null, faturasViatura: null, porViatura: [], porTipo: [],
+    }, { desde: '2026-12-01', ate: '2026-12-22' })
+    expect(resumo.linhas.map(l => l.Indicador)).toEqual(['Período', 'Total (€)', 'Intervenções', 'Sem custo indicado'])
   })
 })

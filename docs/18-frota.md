@@ -60,9 +60,25 @@ Com `20261221120000`: divide serviços externos e peças, não marca como "sem c
 peças, e mostra para conferência o total das linhas de faturas classificadas como **Viatura** (não somado).
 As datas dos períodos e o "hoje" da Frota contam sempre pelo dia de Lisboa (`hojeIso` → `hojeLisboa`).
 
-**Na ficha da viatura** (2026-12-22): bloco "Custos da oficina" com o total dos últimos 12 meses, dividido em serviço
-externo e peças do armazém (`CustosViatura`, soma de `resumoCustos` sobre `frota_historico_manutencoes` da viatura).
-A ficha impressa mostra o mesmo total e o custo de cada manutenção já com as peças.
+O botão **Exportar Excel** do bloco gera 3 folhas (Resumo, Por viatura, Por tipo) do período escolhido (`folhasCustosOficina`).
+
+**Na ficha da viatura** (2026-12-22): bloco "Custos dos últimos 12 meses" (`CustosViatura`, RPC `frota_custo_viatura`,
+migration `20261222090000_frota_custos_viatura.sql`): total = oficina (serviço externo + peças) + combustível
+(`comb_abastecimentos.custo_total`), **custo por km** (ou por hora nas máquinas) = total ÷ (leitura final − leitura no
+início do período; leituras de abastecimentos, manutenções, checklists, entregas e do registo) e as **faturas de
+fornecedor classificadas para a viatura**, só para conferir (podem ser as mesmas despesas já registadas na manutenção,
+por isso não se somam). Sem a migration, a ficha mostra só a oficina (pelo histórico). A ficha impressa mostra o mesmo
+resumo e o custo de cada manutenção já com as peças.
+
+**Oficina própria sem custo:** o trabalho do mecânico fixo aparece como "Sem custo (oficina própria)" (histórico,
+detalhe do dia, ficha impressa) e conta 0 € no Excel, em vez de "—" (que parecia um valor esquecido).
+`frota_historico_manutencoes` traz `oficina_interna` e o nome **atual** da oficina.
+
+## Oficinas (`/frota/oficinas`, em Configuração)
+
+Acrescentar, renomear e desativar oficinas (a desativada sai do registo mas fica no histórico; a "Oficina própria" não
+se desativa). Alterar só pela RPC `frota_atualizar_oficina` (sem UPDATE direto: ninguém marca uma oficina externa como
+interna para esconder custos). Quem escreve na Frota edita; os outros consultam.
 
 ## Permissões
 
@@ -99,4 +115,4 @@ A viatura atribuída ao colaborador (conta ligada) pré-preenche o pedido de com
 **UI (2026-11):** cabeçalho `PageHeader`, `SeparadoresNav`, chips `FiltroChips` com contagem e datas por extenso (`docs/06-ux-ui.md`).
 Prazos de revisão/seguro/IPO calculados em `src/app/lib/prazoFrota.ts`.
 
-**Testes:** `supabase/tests/frota.test.mjs`, `frota-completa.test.mjs`, `frota-custos-oficina.test.mjs`, `frota-oficina-reforma.test.mjs`; `src/__tests__/features/frota/`.
+**Testes:** `supabase/tests/frota.test.mjs`, `frota-completa.test.mjs`, `frota-custos-oficina.test.mjs`, `frota-oficina-reforma.test.mjs`, `frota-custos-viatura.test.mjs`; `src/__tests__/features/frota/`.

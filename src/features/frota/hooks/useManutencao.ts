@@ -4,7 +4,7 @@ import { registarManutencao } from '../services/frotaService'
 import {
   listarHistorico, carregarDia, carregarManutencao, carregarContextoViatura, editarManutencao,
   definirEstadoViatura, listarChecklistsRecentes, custosOficina,
-  listarOficinas, criarOficina, listarPecasDisponiveis, registarPassagem, editarOficinaFatura,
+  listarOficinas, criarOficina, atualizarOficina, custoViatura, listarPecasDisponiveis, registarPassagem, editarOficinaFatura,
 } from '../services/manutencaoService'
 
 const INVALIDA_FROTA = ['frota-*', 'alertas-*']
@@ -16,6 +16,13 @@ export function useCustosOficina(p: { desde: string; ate: string }) {
       errorMsg: 'Não foi possível carregar os custos da oficina' })
   // undefined = a carregar; null = BD ainda sem a função
   return { custos: data, loading, error, reload }
+}
+
+export function useCustoViatura(veiculoId: string, p: { desde: string; ate: string }) {
+  const { data, loading, error, reload } = useAsync(() => custoViatura(veiculoId, p), [veiculoId, p.desde, p.ate],
+    { cacheKey: `frota-custo-viatura-${veiculoId}-${p.desde}-${p.ate}`, cacheTtl: 30_000,
+      errorMsg: 'Não foi possível carregar os custos da viatura' })
+  return { custo: data, loading, error, reload }
 }
 
 export function useHistoricoManutencoes(f: { veiculoId: string | null; desde: string; ate: string }) {
@@ -61,14 +68,20 @@ export function useGravarManutencao() {
 
 // oficinas === undefined: a carregar; null: BD sem a reforma da oficina (formulário antigo)
 export function useOficinas() {
-  const { data, loading, reload } = useAsync(listarOficinas, [],
+  const { data, loading, error, reload } = useAsync(listarOficinas, [],
     { cacheKey: 'frota-oficinas', cacheTtl: 60_000, errorMsg: 'Não foi possível carregar as oficinas' })
-  return { oficinas: data, loading, reload }
+  return { oficinas: data, loading, error, reload }
 }
 
 export function useCriarOficina() {
   const { mutate: criar, loading } = useMutation(criarOficina, 'Erro ao criar a oficina', { invalidates: ['frota-oficinas'] })
   return { criar, loading }
+}
+
+// O nome da oficina aparece no histórico e nos custos: invalida tudo da frota
+export function useAtualizarOficina() {
+  const { mutate: atualizar, loading } = useMutation(atualizarOficina, 'Erro ao guardar a oficina', { invalidates: ['frota-*'] })
+  return { atualizar, loading }
 }
 
 export function usePecasDisponiveis(ativo: boolean) {

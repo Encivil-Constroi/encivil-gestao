@@ -95,6 +95,7 @@ describe('Configuração da frota', () => {
     mocks.role = 'admin'
     abrir(<FrotaConfigPage />)
     expect(screen.getByRole('link', { name: /Ficha de revisão/ })).toHaveAttribute('href', '/frota/catalogo')
+    expect(screen.getByRole('link', { name: /^Oficinas/ })).toHaveAttribute('href', '/frota/oficinas')
     expect(screen.getByRole('link', { name: /Notificações da frota/ })).toHaveAttribute('href', '/frota/notificacoes')
     expect(screen.getByText('Como funcionam os alertas')).toBeInTheDocument()
   })

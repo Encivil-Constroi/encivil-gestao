@@ -1,19 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import type { HistoricoManutencaoRow } from '@/features/frota/db'
+import type { CustoViatura } from '@/features/frota/services/manutencaoService'
 
 const mocks = vi.hoisted(() => ({
-  linhas: [] as HistoricoManutencaoRow[],
+  custo: undefined as CustoViatura | undefined,
   loading: false,
   error: null as string | null,
-  pedidos: [] as { veiculoId: string | null; desde: string; ate: string }[],
+  pedidos: [] as { veiculoId: string; desde: string; ate: string }[],
 }))
 
 vi.mock('@/features/frota/hooks/useManutencao', () => ({
-  useHistoricoManutencoes: (f: { veiculoId: string | null; desde: string; ate: string }) => {
-    mocks.pedidos.push(f)
-    return { linhas: mocks.linhas, loading: mocks.loading, error: mocks.error, reload: vi.fn() }
+  useCustoViatura: (veiculoId: string, p: { desde: string; ate: string }) => {
+    mocks.pedidos.push({ veiculoId, ...p })
+    return { custo: mocks.custo, loading: mocks.loading, error: mocks.error, reload: vi.fn() }
   },
 }))
 vi.mock('@/features/frota/lib/frota', async importOriginal => ({
@@ -25,13 +25,11 @@ import { CustosViatura } from '@/features/frota/components/manutencao/CustosViat
 
 const euros = (s: string | null) => (s ?? '').replace(/\s/g, ' ')
 
-function linha(o: Partial<HistoricoManutencaoRow>): HistoricoManutencaoRow {
-  return {
-    id: 'm', veiculo_id: 'v1', veiculo_nome: 'Carrinha', identificacao: '00-AA-00', unidade_contador: 'km',
-    item_id: null, item_rotulo: null, descricao: null, data: '2026-10-10', km_na_altura: null, custo: null,
-    oficina: null, observacoes: null, condutor_nome: null, registado_por: 'Carlos', registado_em: '2026-10-10T10:00:00Z',
-    editado_por: null, editado_em: null, ...o,
-  }
+const base: CustoViatura = {
+  oficinaExterno: 120, oficinaPecas: 30.5, intervencoes: 2,
+  combustivel: 149.5, litros: 100, abastecimentos: 3,
+  leituraInicio: 20000, leituraFim: 21000, unidade: 'km',
+  faturas: [],
 }
 
 function abrir() {
@@ -39,34 +37,62 @@ function abrir() {
 }
 
 describe('CustosViatura (ficha da viatura)', () => {
-  beforeEach(() => { mocks.linhas = []; mocks.loading = false; mocks.error = null; mocks.pedidos = [] })
+  beforeEach(() => { mocks.custo = undefined; mocks.loading = false; mocks.error = null; mocks.pedidos = [] })
   afterEach(cleanup)
 
-  it('pede o histórico desta viatura nos últimos 12 meses', () => {
+  it('pede os custos desta viatura nos últimos 12 meses', () => {
     abrir()
     expect(mocks.pedidos.at(-1)).toEqual({ veiculoId: 'v1', desde: '2025-12-23', ate: '2026-12-22' })
   })
 
-  it('mostra o total com serviço externo e peças do armazém', () => {
-    mocks.linhas = [linha({ id: 'a', custo: 120, custo_pecas: 30.5 }), linha({ id: 'b', custo: null, custo_pecas: 10 })]
+  it('total = oficina + combustível, com a divisão e o custo por km', () => {
+    mocks.custo = base
     abrir()
-    expect(euros(screen.getByTestId('custo-viatura-total').textContent)).toMatch(/160,50/)
+    expect(euros(screen.getByTestId('custo-viatura-total').textContent)).toMatch(/300,00/)
     const divisao = euros(screen.getByTestId('custo-viatura-divisao').textContent)
     expect(divisao).toMatch(/Serviço externo 120,00/)
-    expect(divisao).toMatch(/Peças do armazém 40,50/)
-    expect(screen.getByText(/2 intervenções/)).toBeTruthy()
+    expect(divisao).toMatch(/Peças do armazém 30,50/)
+    expect(euros(screen.getByTestId('custo-viatura-combustivel').textContent)).toMatch(/149,50.*100 litros/)
+    expect(euros(screen.getByTestId('custo-viatura-unidade').textContent)).toMatch(/0,30 €\/km.*1000 km/)
   })
 
-  it('sem manutenções no período diz isso e não mostra a divisão', () => {
+  it('máquina: custo por hora', () => {
+    mocks.custo = { ...base, unidade: 'horas', leituraInicio: 100, leituraFim: 200 }
     abrir()
-    expect(screen.getByText('Sem manutenções nos últimos 12 meses.')).toBeTruthy()
-    expect(screen.queryByTestId('custo-viatura-divisao')).toBeNull()
+    expect(euros(screen.getByTestId('custo-viatura-unidade').textContent)).toMatch(/3,00 €\/h.*100 h/)
+  })
+
+  it('sem leituras no período não mostra o custo por km', () => {
+    mocks.custo = { ...base, leituraInicio: null }
+    abrir()
+    expect(screen.queryByTestId('custo-viatura-unidade')).toBeNull()
+  })
+
+  it('BD antiga (sem combustível): só a oficina, como antes', () => {
+    mocks.custo = { ...base, combustivel: null, litros: null, abastecimentos: null, leituraInicio: null, leituraFim: null, unidade: null }
+    abrir()
+    expect(euros(screen.getByTestId('custo-viatura-total').textContent)).toMatch(/150,50/)
+    expect(screen.queryByTestId('custo-viatura-combustivel')).toBeNull()
+  })
+
+  it('lista as faturas classificadas para a viatura, para conferir', () => {
+    mocks.custo = { ...base, faturas: [{ faturaId: 'f1', fornecedor: 'Pneus Norte', numero: 'FT 9/2026', data: '2026-09-16', total: 120 }] }
+    abrir()
+    const lista = screen.getByRole('list', { name: 'Faturas para esta viatura' })
+    expect(euros(within(lista).getByText(/Pneus Norte/).closest('li')!.textContent)).toMatch(/FT 9\/2026.*16\/09\/2026.*120,00/)
+  })
+
+  it('sem nenhum custo no período diz isso', () => {
+    mocks.custo = { ...base, oficinaExterno: 0, oficinaPecas: 0, intervencoes: 0, combustivel: 0, litros: 0, abastecimentos: 0 }
+    abrir()
+    expect(screen.getByText('Sem custos nos últimos 12 meses.')).toBeTruthy()
+    expect(screen.queryByTestId('custo-viatura-total')).toBeNull()
   })
 
   it('erro ao carregar aparece em vez do total', () => {
-    mocks.error = 'Não foi possível carregar o histórico de manutenções'
+    mocks.error = 'Não foi possível carregar os custos da viatura'
     abrir()
-    expect(screen.getByText('Não foi possível carregar o histórico de manutenções')).toBeTruthy()
+    expect(screen.getByText('Não foi possível carregar os custos da viatura')).toBeTruthy()
     expect(screen.queryByTestId('custo-viatura-total')).toBeNull()
   })
 })

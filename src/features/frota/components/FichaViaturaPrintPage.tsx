@@ -3,8 +3,8 @@ import { useNavigate, useParams } from 'react-router'
 import { Printer } from 'lucide-react'
 import { formatarData } from '@/app/lib/prazoFrota'
 import { useFichaViatura, useCatalogo } from '../hooks/useFrota'
-import { useHistoricoManutencoes } from '../hooks/useManutencao'
-import { custoLinha, periodoCustos, resumoCustos, temCusto } from '../lib/manutencao'
+import { useCustoViatura, useHistoricoManutencoes } from '../hooks/useManutencao'
+import { custoLinha, custoPorUnidade, periodoCustos, rotuloSemCusto, temCusto } from '../lib/manutencao'
 import { prazosDaViatura, hojeIso, type Severidade } from '../lib/frota'
 import { formatarEuros, formatarKm } from './ui'
 import { PRINT, CabecalhoImpresso, RodapeImpresso, estiloPaginaImpressa } from '@/app/components/print'
@@ -21,7 +21,8 @@ export function FichaViaturaPrintPage() {
   const { catalogo } = useCatalogo()
   // Histórico pela RPC: traz o custo das peças do armazém de cada manutenção
   const { linhas: manutencoes, loading: aCarregarManut } = useHistoricoManutencoes({ veiculoId: id ?? null, desde: '', ate: '' })
-  const custo12 = useMemo(() => resumoCustos(manutencoes, periodoCustos('12_MESES', hojeIso())), [manutencoes])
+  const doze = useMemo(() => periodoCustos('12_MESES', hojeIso()), [])
+  const { custo: c, loading: aCarregarCusto } = useCustoViatura(id ?? '', doze)
 
   const prazos = useMemo(() => {
     if (!ficha) return []
@@ -29,7 +30,7 @@ export function FichaViaturaPrintPage() {
     return prazosDaViatura(catalogo, ficha.itens, sev, ficha.kmAtual)
   }, [ficha, catalogo])
 
-  const pronto = !!ficha && catalogo.length > 0 && !aCarregarManut
+  const pronto = !!ficha && catalogo.length > 0 && !aCarregarManut && !aCarregarCusto
   useEffect(() => {
     if (!pronto) return
     const t = setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => window.print())), 400)
@@ -90,10 +91,21 @@ export function FichaViaturaPrintPage() {
 
         <section>
           <h2 className="font-bold uppercase text-xs tracking-wide mb-1">Últimas manutenções</h2>
-          <p data-testid="custo-12-meses" className="mb-1">
-            Custo da oficina nos últimos 12 meses: <strong>{formatarEuros(custo12.total)}</strong>
-            <span className="text-gray-600"> (serviço externo {formatarEuros(custo12.externo)} · peças do armazém {formatarEuros(custo12.pecas)})</span>
-          </p>
+          {c && (() => {
+            const oficina = c.oficinaExterno + c.oficinaPecas
+            const total = oficina + (c.combustivel ?? 0)
+            const porUnidade = custoPorUnidade(total, c.leituraInicio, c.leituraFim)
+            return (
+              <p data-testid="custo-12-meses" className="mb-1">
+                Custos dos últimos 12 meses: <strong>{formatarEuros(total)}</strong>
+                <span className="text-gray-600">
+                  {' '}(oficina {formatarEuros(oficina)}: serviço externo {formatarEuros(c.oficinaExterno)} · peças do armazém {formatarEuros(c.oficinaPecas)}
+                  {c.combustivel != null && `; combustível ${formatarEuros(c.combustivel)}`})
+                  {porUnidade != null && ` · ${formatarEuros(porUnidade)}/${c.unidade === 'horas' ? 'h' : 'km'}`}
+                </span>
+              </p>
+            )
+          })()}
           {manutencoes.length === 0 ? <p className="text-gray-500">Sem registos.</p> : (
             <table className="w-full text-xs" aria-label="Últimas manutenções">
               <thead><tr><th className={th}>Data</th><th className={th}>Trabalho</th><th className={th}>Km</th><th className={th}>Oficina</th><th className={th}>Custo</th></tr></thead>
@@ -104,7 +116,7 @@ export function FichaViaturaPrintPage() {
                     <td className={td}>{m.item_id ? m.item_rotulo ?? 'Item' : m.descricao}{m.item_id && m.descricao ? ` — ${m.descricao}` : ''}</td>
                     <td className={td}>{formatarKm(m.km_na_altura)}</td>
                     <td className={td}>{m.oficina ?? '—'}</td>
-                    <td className={td}>{temCusto(m) ? formatarEuros(custoLinha(m)) : '—'}</td>
+                    <td className={td}>{temCusto(m) ? formatarEuros(custoLinha(m)) : rotuloSemCusto(m)}</td>
                   </tr>
                 ))}
               </tbody>

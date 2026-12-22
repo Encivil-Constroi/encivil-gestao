@@ -165,6 +165,7 @@ const FichaViaturaPrintPage = lazy(() => import('@/features/frota').then(m => ({
 const ConfigurarItensPage   = lazy(() => import('@/features/frota').then(m => ({ default: m.ConfigurarItensPage })));
 const ChecklistPage         = lazy(() => import('@/features/frota').then(m => ({ default: m.ChecklistPage })));
 const CatalogoFrotaPage     = lazy(() => import('@/features/frota').then(m => ({ default: m.CatalogoPage })));
+const OficinasFrotaPage     = lazy(() => import('@/features/frota').then(m => ({ default: m.OficinasPage })));
 const DestinatariosFrotaPage = lazy(() => import('@/features/frota').then(m => ({ default: m.DestinatariosPage })));
 const NovoPedidoPage          = lazy(() => import('@/features/combustivel/pedidos').then(m => ({ default: m.NovoPedidoPage })));
 const ArmazemLayout          = lazy(() => import('./pages/armazem').then(m => ({ default: m.ArmazemLayout })));
@@ -366,6 +367,7 @@ export const router = createBrowserRouter([
           { path: 'frota/manutencao/nova',             element: <L><ManutencaoFormPage /></L> },
           { path: 'frota/manutencao/:id/editar',       element: <L><ManutencaoFormPage /></L> },
           { path: 'frota/catalogo',                    element: <L><CatalogoFrotaPage /></L> },
+          { path: 'frota/oficinas',                    element: <L><OficinasFrotaPage /></L> },
           { path: 'frota/notificacoes',                element: <L><RoleGuard require="admin"><DestinatariosFrotaPage /></RoleGuard></L> },
           { path: 'frota/viatura/:id',                 element: <L><FichaViaturaPage /></L> },
           { path: 'frota/viatura/:id/configurar',      element: <L><ConfigurarItensPage /></L> },

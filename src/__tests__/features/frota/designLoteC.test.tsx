@@ -34,6 +34,7 @@ vi.mock('@/features/frota/hooks/useManutencao', () => ({
     }],
     loading: false, error: null,
   }),
+  useCustoViatura: () => ({ custo: undefined, loading: true, error: null, reload: vi.fn() }),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 

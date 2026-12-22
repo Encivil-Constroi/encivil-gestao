@@ -107,6 +107,43 @@ export function resumoCustos(
   return r
 }
 
+// O trabalho do mecânico fixo não tem custo: "—" ali pareceria um valor esquecido
+export function rotuloSemCusto(l: { oficina_interna?: boolean }): string {
+  return l.oficina_interna ? 'Sem custo (oficina própria)' : '—'
+}
+
+// Custo por km (ou hora) no período; null quando não há leituras ou a viatura não andou
+export function custoPorUnidade(total: number, inicio: number | null, fim: number | null): number | null {
+  if (inicio == null || fim == null || fim <= inicio) return null
+  return total / (fim - inicio)
+}
+
+type CustosParaExcel = {
+  total: number; intervencoes: number; semCusto: number
+  externo: number | null; pecas: number | null; faturasViatura: number | null
+  porViatura: { veiculoId?: string; nome: string; identificacao: string | null; total: number; intervencoes: number }[]
+  porTipo: { itemId?: string | null; rotulo: string; total: number; intervencoes: number }[]
+}
+
+export function folhasCustosOficina(c: CustosParaExcel, p: Periodo): { nome: string; linhas: Record<string, unknown>[] }[] {
+  const resumo: { Indicador: string; Valor: unknown }[] = [
+    { Indicador: 'Período', Valor: `${formatarData(p.desde)} a ${formatarData(p.ate)}` },
+    { Indicador: 'Total (€)', Valor: c.total },
+  ]
+  if (c.externo != null && c.pecas != null) {
+    resumo.push({ Indicador: 'Serviços externos (€)', Valor: c.externo }, { Indicador: 'Peças do armazém (€)', Valor: c.pecas })
+  }
+  resumo.push({ Indicador: 'Intervenções', Valor: c.intervencoes }, { Indicador: 'Sem custo indicado', Valor: c.semCusto })
+  if (c.faturasViatura != null) resumo.push({ Indicador: 'Faturas classificadas para viaturas (€)', Valor: c.faturasViatura })
+  return [
+    { nome: 'Resumo', linhas: resumo },
+    { nome: 'Por viatura', linhas: c.porViatura.map(v => ({
+      'Matrícula': v.identificacao ?? '', 'Viatura/Máquina': v.nome, 'Intervenções': v.intervencoes, 'Custo (€)': v.total,
+    })) },
+    { nome: 'Por tipo', linhas: c.porTipo.map(t => ({ 'Tipo de intervenção': t.rotulo, 'Intervenções': t.intervencoes, 'Custo (€)': t.total })) },
+  ]
+}
+
 // Dias do mais recente para o mais antigo; dentro do dia, a ordem recebida (mais recente primeiro)
 export function agruparPorDia(linhas: HistoricoManutencaoRow[]): GrupoDia[] {
   const mapa = new Map<string, HistoricoManutencaoRow[]>()
@@ -137,7 +174,7 @@ export function linhasExportacao(linhas: HistoricoManutencaoRow[]): Record<strin
     'Unidade': l.unidade_contador === 'horas' ? 'h' : 'km',
     'Serviço externo (€)': l.custo ?? '',
     'Peças do armazém (€)': l.custo_pecas ? Number(l.custo_pecas) : '',
-    'Total (€)': temCusto(l) ? custoLinha(l) : '',
+    'Total (€)': temCusto(l) ? custoLinha(l) : l.oficina_interna ? 0 : '',
     'Oficina': l.oficina ?? '',
     'Nº da fatura': l.fatura_numero ?? '',
     'Observações': l.observacoes ?? '',

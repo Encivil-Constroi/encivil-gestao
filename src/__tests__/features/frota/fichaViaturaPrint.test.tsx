@@ -2,10 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import type { HistoricoManutencaoRow } from '@/features/frota/db'
+import type { CustoViatura } from '@/features/frota/services/manutencaoService'
 
 const mocks = vi.hoisted(() => ({
   linhas: [] as HistoricoManutencaoRow[],
   loading: false,
+  custo: undefined as CustoViatura | undefined,
+  pedidosCusto: [] as { veiculoId: string; desde: string; ate: string }[],
   pedidos: [] as { veiculoId: string | null; desde: string; ate: string }[],
 }))
 
@@ -23,6 +26,10 @@ vi.mock('@/features/frota/hooks/useManutencao', () => ({
   useHistoricoManutencoes: (f: { veiculoId: string | null; desde: string; ate: string }) => {
     mocks.pedidos.push(f)
     return { linhas: mocks.linhas, loading: mocks.loading, error: null, reload: vi.fn() }
+  },
+  useCustoViatura: (veiculoId: string, p: { desde: string; ate: string }) => {
+    mocks.pedidosCusto.push({ veiculoId, ...p })
+    return { custo: mocks.custo, loading: false, error: null, reload: vi.fn() }
   },
 }))
 vi.mock('@/features/frota/lib/frota', async importOriginal => ({
@@ -53,7 +60,7 @@ function abrir() {
 
 describe('Ficha da viatura impressa — custos', () => {
   beforeEach(() => {
-    mocks.linhas = []; mocks.loading = false; mocks.pedidos = []
+    mocks.linhas = []; mocks.loading = false; mocks.pedidos = []; mocks.custo = undefined; mocks.pedidosCusto = []
     vi.spyOn(window, 'print').mockImplementation(() => {})
   })
   afterEach(() => { cleanup(); vi.restoreAllMocks() })
@@ -68,17 +75,24 @@ describe('Ficha da viatura impressa — custos', () => {
     expect(euros(celulas.textContent)).toMatch(/105,00/)
   })
 
-  it('mostra o total dos últimos 12 meses (serviço + peças), sem contar o que é mais antigo', () => {
-    mocks.linhas = [
-      linha({ id: 'a', data: '2026-10-10', custo: 80, custo_pecas: 25 }),
-      linha({ id: 'b', data: '2026-01-05', custo: null, custo_pecas: 15 }),
-      linha({ id: 'velha', data: '2025-06-01', custo: 500 }),
-    ]
+  it('mostra o custo dos últimos 12 meses: oficina + combustível e custo por km', () => {
+    mocks.custo = {
+      oficinaExterno: 80, oficinaPecas: 40, intervencoes: 2, combustivel: 180, litros: 100, abastecimentos: 2,
+      leituraInicio: 20000, leituraFim: 21000, unidade: 'km', faturas: [],
+    }
     abrir()
+    expect(mocks.pedidosCusto.at(-1)).toEqual({ veiculoId: 'v1', desde: '2025-12-23', ate: '2026-12-22' })
     const total = euros(screen.getByTestId('custo-12-meses').textContent)
-    expect(total).toMatch(/120,00/)
-    expect(total).toMatch(/serviço externo 80,00/)
-    expect(total).toMatch(/peças do armazém 40,00/)
+    expect(total).toMatch(/últimos 12 meses: 300,00/)
+    expect(total).toMatch(/oficina 120,00 €: serviço externo 80,00 € · peças do armazém 40,00 €; combustível 180,00 €/)
+    expect(total).toMatch(/0,30 €\/km/)
+  })
+
+  it('oficina própria sem peças: "Sem custo" em vez de "—"', () => {
+    mocks.linhas = [linha({ id: 'p', descricao: 'Lavagem', oficina: 'Oficina própria', oficina_interna: true })]
+    abrir()
+    const tabela = screen.getByRole('table', { name: 'Últimas manutenções' })
+    expect(within(tabela).getAllByRole('row')[1].textContent).toMatch(/Sem custo \(oficina própria\)/)
   })
 
   it('espera pelo histórico antes de montar a ficha', () => {

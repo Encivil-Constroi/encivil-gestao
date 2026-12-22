@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
   error: null as string | null,
   pedidos: [] as { desde: string; ate: string }[],
   reload: vi.fn(),
+  exportar: vi.fn(async (_f: { nome: string; linhas: Record<string, unknown>[] }[], _n: string) => {}),
 }))
+
+vi.mock('@/app/lib/exportXlsx', () => ({ exportarXlsxMultiFolha: mocks.exportar }))
 
 vi.mock('@/features/frota/hooks/useManutencao', () => ({
   useCustosOficina: (p: { desde: string; ate: string }) => {
@@ -48,6 +51,7 @@ beforeEach(() => {
   mocks.error = null
   mocks.pedidos = []
   mocks.reload.mockClear()
+  mocks.exportar.mockClear()
 })
 afterEach(cleanup)
 
@@ -93,11 +97,22 @@ describe('CustosOficina', () => {
     expect(mocks.pedidos.at(-1)).toEqual({ desde: '2025-12-22', ate: '2026-12-21' })
   })
 
+  it('exporta para Excel o resumo, por viatura e por tipo do período escolhido', async () => {
+    abrir()
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+    await vi.waitFor(() => expect(mocks.exportar).toHaveBeenCalled())
+    const [folhas, nome] = mocks.exportar.mock.calls[0]
+    expect(folhas.map(f => f.nome)).toEqual(['Resumo', 'Por viatura', 'Por tipo'])
+    expect(folhas[1].linhas).toHaveLength(2)
+    expect(nome).toBe('custos_oficina_2026-12-01_2026-12-21')
+  })
+
   it('período sem manutenções diz isso, sem listas', () => {
     mocks.custos = { total: 0, intervencoes: 0, semCusto: 0, externo: 0, pecas: 0, faturasViatura: 0, porViatura: [], porTipo: [] }
     abrir()
     expect(screen.getByText('Sem manutenções neste período.')).toBeTruthy()
     expect(screen.queryByRole('list', { name: 'Custo por viatura' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Exportar Excel' })).toBeNull()
   })
 
   it('BD ainda sem a função: o bloco não aparece', () => {

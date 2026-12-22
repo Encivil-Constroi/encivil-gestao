@@ -8,7 +8,7 @@ import { useHistoricoManutencoes } from '../../hooks/useManutencao'
 import { LIMITE_HISTORICO } from '../../services/manutencaoService'
 import {
   TIPO_OUTRO, filtrarHistorico, agruparPorDia, totalCusto, nomeDoDia, formatarLeitura, formatarDataHora,
-  tituloManutencao, linhasExportacao, periodoMes, periodoAno, custoLinha, temCusto,
+  tituloManutencao, linhasExportacao, periodoMes, periodoAno, custoLinha, temCusto, rotuloSemCusto,
 } from '../../lib/manutencao'
 import { agruparPorCategoria, ordenar, rotuloCategoria } from '../../lib/frota'
 import type { ItemCatalogoRow } from '../../db'
@@ -145,7 +145,9 @@ export function HistoricoManutencoes({ viaturas, catalogo, podeEditar }: {
                       </span>
                     )}
                   </span>
-                  <span className="text-sm font-medium shrink-0">{temCusto(l) ? formatarEuros(custoLinha(l)) : '—'}</span>
+                  {temCusto(l)
+                    ? <span className="text-sm font-medium shrink-0">{formatarEuros(custoLinha(l))}</span>
+                    : <span className={`shrink-0 ${l.oficina_interna ? 'text-xs text-muted-foreground' : 'text-sm font-medium'}`}>{rotuloSemCusto(l)}</span>}
                   <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
                 </button>
               </li>

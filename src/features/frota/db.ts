@@ -213,6 +213,8 @@ export type HistoricoManutencaoRow = {
   custo_pecas?: number | null
   fatura_numero?: string | null
   fatura_foto_path?: string | null
+  // 20261222090000
+  oficina_interna?: boolean
 }
 
 // Colunas de comb_veiculos acrescentadas pela migration 20261002000000
@@ -263,6 +265,20 @@ export type CustosOficinaRpc = {
   faturas_viatura?: number | string
   por_viatura: { veiculo_id: string; nome: string; identificacao: string | null; total: number | string; intervencoes: number }[]
   por_tipo: { item_id: string | null; rotulo: string; total: number | string; intervencoes: number }[]
+}
+
+// frota_custo_viatura (20261222090000): numeric pode chegar como texto
+export type CustoViaturaRpc = {
+  oficina_externo: number | string
+  oficina_pecas: number | string
+  intervencoes: number
+  combustivel: number | string
+  litros: number | string
+  abastecimentos: number
+  leitura_inicio: number | string | null
+  leitura_fim: number | string | null
+  unidade: string | null
+  faturas: { fatura_id: string; fornecedor: string; numero: string | null; data: string; total: number | string }[]
 }
 
 export type FrotaDatabase = {
@@ -365,6 +381,8 @@ export type FrotaDatabase = {
         Returns: undefined
       }
       frota_custos_oficina: { Args: { p_desde: string; p_ate: string }; Returns: CustosOficinaRpc }
+      frota_custo_viatura: { Args: { p_veiculo_id: string; p_desde: string; p_ate: string }; Returns: CustoViaturaRpc }
+      frota_atualizar_oficina: { Args: { p_id: string; p_nome: string; p_ativo: boolean }; Returns: OficinaRow }
       frota_listar_entregas: { Args: { p_veiculo_id?: string | null; p_limite?: number }; Returns: EntregaRow[] }
       atribuir_condutor: {
         Args: { p_veiculo_id: string; p_colaborador_id: string | null; p_desde?: string }

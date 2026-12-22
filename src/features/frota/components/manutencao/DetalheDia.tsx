@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { X, Pencil, User } from 'lucide-react'
 import { primeiraMaiuscula } from '@/app/lib/format'
 import { useDiaDaViatura } from '../../hooks/useManutencao'
-import { custoLinha, diferencas, formatarDataHora, formatarLeitura, nomeDoDia, temCusto, tituloManutencao, totalCusto } from '../../lib/manutencao'
+import { custoLinha, diferencas, formatarDataHora, formatarLeitura, nomeDoDia, rotuloSemCusto, temCusto, tituloManutencao, totalCusto } from '../../lib/manutencao'
 import { urlFotoDocumento } from '../../lib/fotosFrota'
 import type { ItemCatalogoRow } from '../../db'
 import { botaoSecundario, formatarEuros } from '../ui'
@@ -67,7 +67,7 @@ export function DetalheDia({ veiculoId, nomeViatura, data, catalogo, podeEditar,
                   <div><dt className="text-xs text-muted-foreground">{m.unidade_contador === 'horas' ? 'Horas' : 'Quilómetros'}</dt>
                     <dd>{formatarLeitura(m.km_na_altura, m.unidade_contador)}</dd></div>
                   <div><dt className="text-xs text-muted-foreground">Custo</dt>
-                    <dd>{temCusto(m) ? formatarEuros(custoLinha(m)) : '—'}
+                    <dd>{temCusto(m) ? formatarEuros(custoLinha(m)) : rotuloSemCusto(m)}
                       {Number(m.custo_pecas ?? 0) > 0 && (
                         <span className="block text-xs text-muted-foreground">
                           {m.custo != null && `serviço ${formatarEuros(Number(m.custo))} + `}peças do armazém {formatarEuros(Number(m.custo_pecas))}

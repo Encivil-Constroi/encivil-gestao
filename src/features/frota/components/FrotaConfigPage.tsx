@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { ClipboardList, Bell, ChevronRight, Info } from 'lucide-react'
+import { ClipboardList, Bell, ChevronRight, Info, Wrench } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useRole } from '@/features/auth/useRole'
 
@@ -29,6 +29,9 @@ export function FrotaConfigPage() {
         <Cartao para="/frota/catalogo" icone={<ClipboardList className="w-5 h-5" aria-hidden="true" />}
           titulo="Ficha de revisão (checklist) — itens e intervalos"
           texto="Acrescentar, editar ou desativar itens, e definir os intervalos e os avisos de cada prazo." />
+        <Cartao para="/frota/oficinas" icone={<Wrench className="w-5 h-5" aria-hidden="true" />}
+          titulo="Oficinas"
+          texto="A lista de oficinas do registo de manutenção: acrescentar, corrigir o nome ou desativar." />
         {isAdmin && (
           <Cartao para="/frota/notificacoes" icone={<Bell className="w-5 h-5" aria-hidden="true" />}
             titulo="Notificações da frota"

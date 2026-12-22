@@ -23,8 +23,9 @@
 |---|---|---|
 | **Sex 18/12** | Levantamento de Frota e Custos, este plano e as 2 perguntas à direção | Plano enviado |
 | **Seg 21/12** ✅ | **Manhã — custos da oficina na Frota** (commit `9efa38a`): RPC de resumo (total do período, por viatura e por tipo de intervenção), bloco em € na Visão geral com filtro por período, "hoje" da Frota pelo dia de Lisboa. Migration `20261221090000` **aplicada**.<br>**Tarde — reforma da oficina** (commit `5732e42`, ver secção abaixo): lista de oficinas, nº e foto da fatura, peças do armazém com saída de stock e custo automático, destino **Viatura** nas Faturas, custos = serviço externo + peças. Migration `20261221120000` **por aplicar** | Testes de BD (PGlite): 8 + 16 (papéis, período vazio = 0, sem corte nas 1000 linhas, stock nunca negativo, transação tudo-ou-nada). Suite completa 3849 testes ✅, fuso do Brasil 2364 ✅, typecheck, lint, build e Edge Functions ✅. CI verde nos 2 commits. Site publicado |
-| **Ter 22/12** ✅ (código) · ⏳ (uso real) | **Validar a reforma com uso real e fechar falhas:** migration `20261221120000` **aplicada**; percorrer os 4 fluxos (oficina própria com peça → stock desce; oficina externa com nº e foto da fatura; linha de fatura classificada como Viatura; valores na Visão geral). Corrigir o que aparecer. **Custo total na ficha da viatura** ✅: bloco "Custos da oficina" (últimos 12 meses, serviço externo + peças) e ficha impressa com o custo de cada manutenção já com as peças | Fluxos na app: ⏳ a percorrer com o mecânico/gestor (os testes não usam dados reais). Código: 10 testes novos; suite 3859 ✅, fuso do Brasil 2374 ✅, typecheck, lint e build ✅ |
-| **Qua 23/12** | **Oficina nos custos da obra** (se a decisão 2 for "sim"): categoria "Frota / oficina" em `custos_consolidados_por_obra` e no ecrã de custos da obra, incluída no Excel. Se a decisão ainda não tiver chegado: **custo da viatura na ficha** completo — oficina + combustível, custo por km/hora e últimos 12 meses | Teste de BD: manutenção numa viatura entregue à obra conta, viatura livre não conta, datas nos limites. Ou testes de serviço/página da ficha |
+| **Ter 22/12** ✅ | **Validar a reforma com uso real e fechar falhas:** migration `20261221120000` **aplicada**; percorrer os 4 fluxos (oficina própria com peça → stock desce; oficina externa com nº e foto da fatura; linha de fatura classificada como Viatura; valores na Visão geral). Corrigir o que aparecer. **Custo total na ficha da viatura** ✅: bloco "Custos da oficina" (últimos 12 meses, serviço externo + peças) e ficha impressa com o custo de cada manutenção já com as peças | Fluxos na app: 2 testados com dados reais ✅ (oficina externa com fatura, oficina própria). Código: 10 testes novos; suite 3859 ✅, fuso do Brasil 2374 ✅, typecheck, lint e build ✅ |
+| **Ter 22/12 (tarde)** ✅ | **Pente fino da Frota** (adiantado de 23/12): (1) oficina própria sem peças mostra "Sem custo (oficina própria)" em vez de "—"; (2) página **Oficinas** em Configuração (acrescentar, renomear, desativar; a própria não se desativa; alterações só pela função); (3) **Exportar Excel** dos custos na Visão geral; (4) **custo total da viatura** na ficha e na ficha impressa: oficina + combustível e **custo por km/hora**; (5) **faturas classificadas para a viatura** na ficha, para conferir. Migration `20261222090000` **por aplicar** | Teste de BD novo (12 casos: papéis, oficina própria, leituras do período, faturas da viatura). Suite 3892 ✅, fuso do Brasil 2397 ✅, typecheck, lint e build ✅ |
+| **Qua 23/12** | Aplicar `20261222090000` e conferir na app: página Oficinas (juntar nomes repetidos desativando o duplicado), ficha de uma viatura com abastecimentos (custo por km), Excel da Visão geral. Corrigir o que aparecer. **Oficina nos custos da obra** se a decisão 2 for "sim": categoria "Frota / oficina" em `custos_consolidados_por_obra` e no ecrã de custos da obra, incluída no Excel | App aberta com dados reais. Teste de BD: manutenção numa viatura entregue à obra conta, viatura livre não conta, datas nos limites |
 | **Qui 24/12** | Fecho: documentação (`docs/18-frota.md`, custos), corrida completa também no fuso do Brasil, publicação e entrega das migrations do dia 23 com a ordem de aplicação e o que testar. Resumo da semana à direção | CI verde no GitHub e resumo da semana |
 | **Seg 04/01** | Aplicar as migrations em falta, recolher feedback das equipas e corrigir. Próximos candidatos: o que ficar de 23/12; mão de obra repartida quando há 2 obras no mesmo dia; backup automático da BD | — |
 
@@ -54,7 +55,8 @@ unitário contam 0 € (o formulário avisa).
 |---|---|
 | Custos da oficina na Visão geral | ✅ publicado e migration aplicada |
 | Reforma da oficina (oficinas, fatura, peças, destino Viatura) | ✅ publicada e migration aplicada (22/12) · ⏳ fluxos com uso real |
-| Custo total na ficha da viatura (e ficha impressa) | ✅ 22/12 |
+| Custo total na ficha da viatura (e ficha impressa) | ✅ 22/12 — oficina + combustível, custo por km/hora, faturas da viatura · ⏳ migration `20261222090000` por aplicar |
+| Oficina própria "Sem custo", página Oficinas, Excel dos custos | ✅ 22/12 · ⏳ mesma migration |
 | Oficina nos custos da obra | ⏳ à espera da decisão 2 |
 | Decisões 1 e 2 da direção | ⏳ por responder |
 
@@ -86,7 +88,15 @@ Bloqueios / preciso de: …
 - Amanhã: validar a reforma com uso real e pôr o custo total (serviço + peças) na ficha da viatura.
 - Bloqueios / preciso de: resposta às decisões 1 e 2 (registos de oficina; custo da oficina na obra).
 
-**Resumo 22/12 — Mickael**
+**Resumo 22/12 (fim do dia) — Mickael**
+- Feito: custo total de cada viatura (oficina + combustível, custo por km) na ficha e na impressão; gestão das
+  oficinas; Excel dos custos da oficina; "Sem custo" na oficina própria.
+- Validado: 3892 testes, também no fuso do Brasil; typecheck/lint/build; 2 fluxos da oficina testados com dados reais.
+- Publicado: sim. Falta aplicar a migration `20261222090000_frota_custos_viatura.sql`.
+- Amanhã: conferir na app com dados reais; custo da oficina na obra (se aprovado).
+- Bloqueios / preciso de: resposta à decisão 2.
+
+**Resumo 22/12 (manhã) — Mickael**
 - Feito: custo da oficina na ficha de cada viatura (últimos 12 meses, serviço externo + peças) e na ficha impressa.
   Migration da reforma aplicada.
 - Validado: 3859 testes (10 novos), também no fuso do Brasil; typecheck/lint/build; CI do commit do dia.
