@@ -60,6 +60,10 @@ Com `20261221120000`: divide serviços externos e peças, não marca como "sem c
 peças, e mostra para conferência o total das linhas de faturas classificadas como **Viatura** (não somado).
 As datas dos períodos e o "hoje" da Frota contam sempre pelo dia de Lisboa (`hojeIso` → `hojeLisboa`).
 
+**Na ficha da viatura** (2026-12-22): bloco "Custos da oficina" com o total dos últimos 12 meses, dividido em serviço
+externo e peças do armazém (`CustosViatura`, soma de `resumoCustos` sobre `frota_historico_manutencoes` da viatura).
+A ficha impressa mostra o mesmo total e o custo de cada manutenção já com as peças.
+
 ## Permissões
 
 Escrevem na Frota: admin, gestor e mecânico (registar viaturas também o armazém, como antes).

@@ -21,6 +21,7 @@ import type { LinhaTempoRow } from '../db'
 import { BadgeSeveridade, BadgeEstado, Seccao, Vazio, botaoPrimario, botaoSecundario } from './ui'
 import { BadgeEstadoViatura, BadgeDocumento, IconeTipoViatura } from './estado'
 import { VisorDocumento } from './VisorDocumento'
+import { CustosViatura } from './manutencao/CustosViatura'
 
 const LIMITE_INICIAL = 25
 
@@ -265,6 +266,8 @@ export function FichaViaturaPage() {
           </p>
         ) : <Vazio>Ainda sem entregas nem devoluções.</Vazio>}
       </Seccao>
+
+      <CustosViatura veiculoId={viatura.id} />
 
       <Seccao titulo="Linha do tempo" icone={<History className="w-4 h-4 text-primary" aria-hidden="true" />}>
         <FiltroChips ariaLabel="Filtrar eventos" valor={filtro} opcoes={FILTROS_TEMPO}

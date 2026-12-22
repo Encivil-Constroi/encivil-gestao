@@ -41,6 +41,7 @@ vi.mock('@/features/frota/hooks/useFrota', () => ({
 }))
 vi.mock('@/features/frota/services/frotaService', () => ({ urlFotoChecklist: (k: string) => k }))
 vi.mock('@/features/frota/lib/fotosFrota', () => ({ urlFotoDocumento: (p: string | null) => (p ? `https://fotos.test/${p}` : null) }))
+vi.mock('@/features/frota/components/manutencao/CustosViatura', () => ({ CustosViatura: () => <section>Custos da oficina</section> }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 import { FichaViaturaPage } from '@/features/frota/components/FichaViaturaPage'

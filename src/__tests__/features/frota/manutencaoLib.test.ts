@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  TIPO_OUTRO, filtrarHistorico, periodoCustos, custoLinha, temCusto, PERIODOS_CUSTOS, agruparPorDia, totalCusto, diferencas, periodoMes, periodoAno, linhasExportacao, formatarLeitura,
+  TIPO_OUTRO, filtrarHistorico, periodoCustos, custoLinha, resumoCustos, temCusto, PERIODOS_CUSTOS, agruparPorDia, totalCusto, diferencas, periodoMes, periodoAno, linhasExportacao, formatarLeitura,
 } from '@/features/frota/lib/manutencao'
 import type { HistoricoManutencaoRow } from '@/features/frota/db'
 
@@ -53,6 +53,30 @@ describe('custo com peças do armazém', () => {
   it('exportação separa serviço externo, peças, total e nº da fatura', () => {
     const [x] = linhasExportacao([linha({ custo: null, custo_pecas: 37.5, fatura_numero: 'FT 1' })])
     expect(x).toMatchObject({ 'Serviço externo (€)': '', 'Peças do armazém (€)': 37.5, 'Total (€)': 37.5, 'Nº da fatura': 'FT 1' })
+  })
+})
+
+describe('resumoCustos (ficha da viatura)', () => {
+  it('soma serviço externo e peças e conta as intervenções', () => {
+    const r = resumoCustos([
+      linha({ id: 'x', custo: 80, custo_pecas: 25 }),
+      linha({ id: 'y', custo: null, custo_pecas: 10 }),
+      linha({ id: 'z', custo: null }),
+    ])
+    expect(r).toEqual({ total: 115, externo: 80, pecas: 35, intervencoes: 3 })
+  })
+
+  it('com período conta só as linhas dentro dele, limites incluídos', () => {
+    const r = resumoCustos([
+      linha({ id: 'antes', data: '2025-12-21', custo: 999 }),
+      linha({ id: 'inicio', data: '2025-12-22', custo: 10 }),
+      linha({ id: 'fim', data: '2026-12-21', custo: 5, custo_pecas: 1 }),
+    ], { desde: '2025-12-22', ate: '2026-12-21' })
+    expect(r).toEqual({ total: 16, externo: 15, pecas: 1, intervencoes: 2 })
+  })
+
+  it('sem linhas dá tudo a zero', () => {
+    expect(resumoCustos([])).toEqual({ total: 0, externo: 0, pecas: 0, intervencoes: 0 })
   })
 })
 

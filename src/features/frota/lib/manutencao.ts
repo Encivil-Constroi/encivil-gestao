@@ -90,6 +90,23 @@ export function totalCusto(linhas: { custo: number | null; custo_pecas?: number 
   return linhas.reduce((s, l) => s + custoLinha(l), 0)
 }
 
+export type ResumoCustos = { total: number; externo: number; pecas: number; intervencoes: number }
+
+export function resumoCustos(
+  linhas: { data: string; custo: number | null; custo_pecas?: number | null }[],
+  periodo?: Periodo,
+): ResumoCustos {
+  const r: ResumoCustos = { total: 0, externo: 0, pecas: 0, intervencoes: 0 }
+  for (const l of linhas) {
+    if (periodo && (l.data < periodo.desde || l.data > periodo.ate)) continue
+    r.externo += Number(l.custo ?? 0)
+    r.pecas += Number(l.custo_pecas ?? 0)
+    r.intervencoes++
+  }
+  r.total = r.externo + r.pecas
+  return r
+}
+
 // Dias do mais recente para o mais antigo; dentro do dia, a ordem recebida (mais recente primeiro)
 export function agruparPorDia(linhas: HistoricoManutencaoRow[]): GrupoDia[] {
   const mapa = new Map<string, HistoricoManutencaoRow[]>()

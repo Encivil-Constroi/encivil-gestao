@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router'
 import { Printer } from 'lucide-react'
 import { formatarData } from '@/app/lib/prazoFrota'
 import { useFichaViatura, useCatalogo } from '../hooks/useFrota'
+import { useHistoricoManutencoes } from '../hooks/useManutencao'
+import { custoLinha, periodoCustos, resumoCustos, temCusto } from '../lib/manutencao'
 import { prazosDaViatura, hojeIso, type Severidade } from '../lib/frota'
 import { formatarEuros, formatarKm } from './ui'
 import { PRINT, CabecalhoImpresso, RodapeImpresso, estiloPaginaImpressa } from '@/app/components/print'
@@ -17,15 +19,17 @@ export function FichaViaturaPrintPage() {
   const navigate = useNavigate()
   const { ficha } = useFichaViatura(id)
   const { catalogo } = useCatalogo()
+  // Histórico pela RPC: traz o custo das peças do armazém de cada manutenção
+  const { linhas: manutencoes, loading: aCarregarManut } = useHistoricoManutencoes({ veiculoId: id ?? null, desde: '', ate: '' })
+  const custo12 = useMemo(() => resumoCustos(manutencoes, periodoCustos('12_MESES', hojeIso())), [manutencoes])
 
-  const porItem = useMemo(() => new Map(catalogo.map(i => [i.id, i])), [catalogo])
   const prazos = useMemo(() => {
     if (!ficha) return []
     const sev = new Map<string, Severidade>(ficha.alertas.map(a => [a.entidade_id, a.severidade]))
     return prazosDaViatura(catalogo, ficha.itens, sev, ficha.kmAtual)
   }, [ficha, catalogo])
 
-  const pronto = !!ficha && catalogo.length > 0
+  const pronto = !!ficha && catalogo.length > 0 && !aCarregarManut
   useEffect(() => {
     if (!pronto) return
     const t = setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => window.print())), 400)
@@ -86,17 +90,21 @@ export function FichaViaturaPrintPage() {
 
         <section>
           <h2 className="font-bold uppercase text-xs tracking-wide mb-1">Últimas manutenções</h2>
-          {ficha.manutencoes.length === 0 ? <p className="text-gray-500">Sem registos.</p> : (
-            <table className="w-full text-xs">
+          <p data-testid="custo-12-meses" className="mb-1">
+            Custo da oficina nos últimos 12 meses: <strong>{formatarEuros(custo12.total)}</strong>
+            <span className="text-gray-600"> (serviço externo {formatarEuros(custo12.externo)} · peças do armazém {formatarEuros(custo12.pecas)})</span>
+          </p>
+          {manutencoes.length === 0 ? <p className="text-gray-500">Sem registos.</p> : (
+            <table className="w-full text-xs" aria-label="Últimas manutenções">
               <thead><tr><th className={th}>Data</th><th className={th}>Trabalho</th><th className={th}>Km</th><th className={th}>Oficina</th><th className={th}>Custo</th></tr></thead>
               <tbody>
-                {ficha.manutencoes.slice(0, 15).map(m => (
+                {manutencoes.slice(0, 15).map(m => (
                   <tr key={m.id}>
                     <td className={td}>{formatarData(m.data)}</td>
-                    <td className={td}>{m.item_id ? porItem.get(m.item_id)?.rotulo ?? 'Item' : m.descricao}{m.item_id && m.descricao ? ` — ${m.descricao}` : ''}</td>
+                    <td className={td}>{m.item_id ? m.item_rotulo ?? 'Item' : m.descricao}{m.item_id && m.descricao ? ` — ${m.descricao}` : ''}</td>
                     <td className={td}>{formatarKm(m.km_na_altura)}</td>
                     <td className={td}>{m.oficina ?? '—'}</td>
-                    <td className={td}>{m.custo != null ? formatarEuros(Number(m.custo)) : '—'}</td>
+                    <td className={td}>{temCusto(m) ? formatarEuros(custoLinha(m)) : '—'}</td>
                   </tr>
                 ))}
               </tbody>
