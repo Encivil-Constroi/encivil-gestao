@@ -74,6 +74,27 @@ resumo e o custo de cada manutenção já com as peças.
 detalhe do dia, ficha impressa) e conta 0 € no Excel, em vez de "—" (que parecia um valor esquecido).
 `frota_historico_manutencoes` traz `oficina_interna` e o nome **atual** da oficina.
 
+## Entradas e saídas da oficina (2026-12-23)
+
+Migration `20261223090000_frota_oficina_entradas.sql` (desenho: `docs/superpowers/specs/2026-12-23-oficina-entradas-design.md`).
+Cada passagem pela oficina fica em `frota_oficina_entradas`: **entrada, motivo** (Avaria · Revisão · Acidente · Outro, ou
+"por indicar"), **nota**, **obra de origem** e **saída**. Abre e fecha sozinha (trigger no estado da viatura), venha a
+mudança do botão, da devolução "para oficina" (obra e observações da devolução; motivo por indicar) ou do site antigo.
+- **Pôr na oficina** (Manutenção e ficha) pede o motivo e uma nota opcional (`frota_entrar_oficina`).
+- **Na oficina**: há quantos dias, desde quando, motivo (ou seletor para o indicar, `frota_atualizar_entrada_oficina`),
+  "veio da obra X", nota e nº de trabalhos registados; "Registar o que foi feito" abre o registo da viatura. Ordenado
+  pela que está parada há mais tempo (`frota_oficina_em_curso`).
+- As manutenções ligam-se sozinhas à entrada que cobre a sua data (`veiculo_manutencoes.entrada_id`).
+- **Dias parados** (`frota_paragens_oficina`): dias de calendário contando entrada e saída (entrou e saiu no mesmo dia =
+  1); a aberta conta até hoje. Na Visão geral (linha dos dias, por motivo e a mais parada, e folha "Dias na oficina" no
+  Excel) e na ficha (dias na oficina nos 12 meses).
+- **Custo da oficina na obra**: o custeio da obra (`custos_consolidados_por_obra`, e por isso o painel das obras) soma a
+  categoria **"Oficina (viaturas)"** = serviço externo + peças das manutenções imputadas à obra (`_frota_obra_imputada`:
+  a obra de onde a viatura veio para a oficina; sem entrada, a da entrega aberta nesse dia; viatura livre = custo geral
+  da frota). Sem orçamento próprio. As peças não contam em "Materiais" (o movimento de stock não tem obra).
+- Viaturas já na oficina quando a migration é aplicada ganham uma entrada (última devolução "para oficina" ou o dia da
+  migration, com a nota "Já estava na oficina antes deste registo.").
+
 ## Oficinas (`/frota/oficinas`, em Configuração)
 
 Acrescentar, renomear e desativar oficinas (a desativada sai do registo mas fica no histórico; a "Oficina própria" não
@@ -115,4 +136,4 @@ A viatura atribuída ao colaborador (conta ligada) pré-preenche o pedido de com
 **UI (2026-11):** cabeçalho `PageHeader`, `SeparadoresNav`, chips `FiltroChips` com contagem e datas por extenso (`docs/06-ux-ui.md`).
 Prazos de revisão/seguro/IPO calculados em `src/app/lib/prazoFrota.ts`.
 
-**Testes:** `supabase/tests/frota.test.mjs`, `frota-completa.test.mjs`, `frota-custos-oficina.test.mjs`, `frota-oficina-reforma.test.mjs`, `frota-custos-viatura.test.mjs`; `src/__tests__/features/frota/`.
+**Testes:** `supabase/tests/frota.test.mjs`, `frota-completa.test.mjs`, `frota-custos-oficina.test.mjs`, `frota-oficina-reforma.test.mjs`, `frota-custos-viatura.test.mjs`, `frota-oficina-entradas.test.mjs`; `src/__tests__/features/frota/`.

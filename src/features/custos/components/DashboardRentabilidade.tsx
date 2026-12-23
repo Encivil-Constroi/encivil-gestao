@@ -7,6 +7,7 @@ const CATEGORIAS = [
   { key: 'combustivel'    , label: 'Combustível',     color: 'var(--chart-4)' },
   { key: 'fornecedores'   , label: 'Fornecedores',    color: 'var(--chart-3)' },
   { key: 'subempreiteiros', label: 'Subempreiteiros', color: 'var(--chart-2)' },
+  { key: 'oficina'        , label: 'Oficina (viaturas)', color: 'var(--info)' },
 ] as const
 
 type CatKey = (typeof CATEGORIAS)[number]['key']

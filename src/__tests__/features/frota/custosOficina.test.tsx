@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import type { CustosOficina as Custos } from '@/features/frota/services/manutencaoService'
+import type { CustosOficina as Custos, ParagensOficina } from '@/features/frota/services/manutencaoService'
 
 const mocks = vi.hoisted(() => ({
   custos: undefined as Custos | null | undefined,
@@ -10,11 +10,13 @@ const mocks = vi.hoisted(() => ({
   pedidos: [] as { desde: string; ate: string }[],
   reload: vi.fn(),
   exportar: vi.fn(async (_f: { nome: string; linhas: Record<string, unknown>[] }[], _n: string) => {}),
+  paragens: null as ParagensOficina | null,
 }))
 
 vi.mock('@/app/lib/exportXlsx', () => ({ exportarXlsxMultiFolha: mocks.exportar }))
 
 vi.mock('@/features/frota/hooks/useManutencao', () => ({
+  useParagensOficina: () => ({ paragens: mocks.paragens, loading: false, error: null }),
   useCustosOficina: (p: { desde: string; ate: string }) => {
     mocks.pedidos.push(p)
     return { custos: mocks.custos, loading: mocks.loading, error: mocks.error, reload: mocks.reload }
@@ -46,6 +48,7 @@ const dados: Custos = {
 }
 
 beforeEach(() => {
+  mocks.paragens = null
   mocks.custos = dados
   mocks.loading = false
   mocks.error = null
@@ -105,6 +108,23 @@ describe('CustosOficina', () => {
     expect(folhas.map(f => f.nome)).toEqual(['Resumo', 'Por viatura', 'Por tipo'])
     expect(folhas[1].linhas).toHaveLength(2)
     expect(nome).toBe('custos_oficina_2026-12-01_2026-12-21')
+  })
+
+  it('mostra os dias de viaturas na oficina (por motivo e a mais parada) e leva-os para o Excel', async () => {
+    mocks.paragens = { dias: 9, entradas: 3,
+      porViatura: [{ veiculoId: 'v1', nome: 'Carrinha', identificacao: '11-AA-11', entradas: 2, dias: 7 }],
+      porMotivo: [{ motivo: 'AVARIA', entradas: 2, dias: 7 }, { motivo: null, entradas: 1, dias: 2 }] }
+    abrir()
+    expect(screen.getByTestId('custos-paragens')).toHaveTextContent(
+      '9 dias de viaturas na oficina (3 entradas: avaria 7 · motivo por indicar 2) · mais parada: 11-AA-11 (7 dias)')
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+    await vi.waitFor(() => expect(mocks.exportar).toHaveBeenCalled())
+    expect(mocks.exportar.mock.calls.at(-1)![0].map(f => f.nome)).toEqual(['Resumo', 'Por viatura', 'Por tipo', 'Dias na oficina'])
+  })
+
+  it('sem entradas na oficina (ou BD sem a migration) não mostra a linha dos dias', () => {
+    abrir()
+    expect(screen.queryByTestId('custos-paragens')).not.toBeInTheDocument()
   })
 
   it('período sem manutenções diz isso, sem listas', () => {

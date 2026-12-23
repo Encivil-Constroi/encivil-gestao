@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { Euro } from 'lucide-react'
 import { formatarData } from '@/app/lib/prazoFrota'
-import { useCustoViatura } from '../../hooks/useManutencao'
+import { useCustoViatura, useParagensOficina } from '../../hooks/useManutencao'
 import { hojeIso } from '../../lib/frota'
 import { custoPorUnidade, periodoCustos } from '../../lib/manutencao'
 import { textoLeitura } from '../../lib/viaturas'
@@ -28,11 +28,12 @@ function Linha({ rotulo, testid, children }: { rotulo: string; testid?: string; 
 export function CustosViatura({ veiculoId }: { veiculoId: string }) {
   const intervalo = useMemo(() => periodoCustos('12_MESES', hojeIso()), [])
   const { custo: c, loading, error } = useCustoViatura(veiculoId, intervalo)
+  const { paragens } = useParagensOficina({ ...intervalo, veiculoId })
 
   const oficina = c ? c.oficinaExterno + c.oficinaPecas : 0
   const total = oficina + (c?.combustivel ?? 0)
   const porUnidade = c ? custoPorUnidade(total, c.leituraInicio, c.leituraFim) : null
-  const vazio = !!c && c.intervencoes === 0 && !c.abastecimentos && c.faturas.length === 0
+  const vazio = !!c && c.intervencoes === 0 && !c.abastecimentos && c.faturas.length === 0 && !paragens?.entradas
 
   return (
     <Seccao titulo="Custos dos últimos 12 meses" icone={<Euro className="w-4 h-4 text-primary" aria-hidden="true" />}
@@ -66,6 +67,14 @@ export function CustosViatura({ veiculoId }: { veiculoId: string }) {
                   <span className="font-medium tabular-nums">{eurosPorUnidade(porUnidade, c.unidade)}</span>
                   <span className="block text-xs text-muted-foreground">
                     {c.unidade === 'horas' ? 'trabalhou' : 'percorreu'} {textoLeitura(c.leituraFim - c.leituraInicio, c.unidade ?? 'km')}
+                  </span>
+                </Linha>
+              )}
+              {paragens && paragens.entradas > 0 && (
+                <Linha rotulo="Dias na oficina" testid="custo-viatura-paragens">
+                  <span className="font-medium tabular-nums">{paragens.dias} {paragens.dias === 1 ? 'dia' : 'dias'}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {paragens.entradas} {paragens.entradas === 1 ? 'entrada' : 'entradas'}
                   </span>
                 </Linha>
               )}

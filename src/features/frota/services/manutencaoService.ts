@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client'
 import {
   frotaDb,
   type HistoricoManutencaoRow, type ManutencaoRow, type OficinaRow, type PecaDisponivelRow, type VeiculoItemRow, type ChecklistRow,
-  type VeiculoFrotaRow, type LinhaTempoRow, type FrotaDatabase,
+  type VeiculoFrotaRow, type LinhaTempoRow, type FrotaDatabase, type MotivoOficina, type OficinaEmCursoRow,
 } from '../db'
 import { resumoCustos } from '../lib/manutencao'
 
@@ -262,6 +262,63 @@ export async function editarOficinaFatura(a: {
   })
   if (error) throw error
   return true
+}
+
+// ── Entradas e saídas da oficina (20261223090000) ──────────────────────────
+export type EntradaOficina = {
+  id: string; veiculoId: string; entrada: string; motivo: MotivoOficina | null; nota: string | null
+  obraId: string | null; obraNome: string | null; trabalhos: number; dias: number
+}
+
+const paraEntrada = (r: OficinaEmCursoRow): EntradaOficina => ({
+  id: r.id, veiculoId: r.veiculo_id, entrada: r.entrada, motivo: r.motivo, nota: r.nota,
+  obraId: r.obra_id, obraNome: r.obra_nome, trabalhos: r.trabalhos, dias: r.dias,
+})
+
+// null numa BD sem a migration: o separador mostra a oficina como antes
+export async function listarOficinaEmCurso(): Promise<EntradaOficina[] | null> {
+  const { data, error } = await frotaDb.rpc('frota_oficina_em_curso')
+  if (error) {
+    if (error.code && RPC_INEXISTENTE.has(error.code)) return null
+    throw error
+  }
+  return (data ?? []).map(paraEntrada)
+}
+
+export async function entrarOficina(a: { veiculoId: string; motivo: MotivoOficina; nota: string | null }): Promise<true> {
+  const { error } = await frotaDb.rpc('frota_entrar_oficina', { p_veiculo_id: a.veiculoId, p_motivo: a.motivo, p_nota: a.nota })
+  if (error) {
+    if (!(error.code && RPC_INEXISTENTE.has(error.code))) throw error
+    return definirEstadoViatura(a.veiculoId, 'OFICINA')
+  }
+  return true
+}
+
+export async function atualizarEntradaOficina(a: { id: string; motivo: MotivoOficina; nota: string | null }): Promise<true> {
+  const { error } = await frotaDb.rpc('frota_atualizar_entrada_oficina', { p_id: a.id, p_motivo: a.motivo, p_nota: a.nota })
+  if (error) throw error
+  return true
+}
+
+export type ParagensOficina = {
+  dias: number
+  entradas: number
+  porViatura: { veiculoId: string; nome: string; identificacao: string | null; entradas: number; dias: number }[]
+  porMotivo: { motivo: MotivoOficina | null; entradas: number; dias: number }[]
+}
+
+export async function paragensOficina(p: { desde: string; ate: string; veiculoId?: string | null }): Promise<ParagensOficina | null> {
+  const { data, error } = await frotaDb.rpc('frota_paragens_oficina', { p_desde: p.desde, p_ate: p.ate, p_veiculo_id: p.veiculoId ?? null })
+  if (error) {
+    if (error.code && RPC_INEXISTENTE.has(error.code)) return null
+    throw error
+  }
+  return {
+    dias: data.dias,
+    entradas: data.entradas,
+    porViatura: data.por_viatura.map(v => ({ veiculoId: v.veiculo_id, nome: v.nome, identificacao: v.identificacao, entradas: v.entradas, dias: v.dias })),
+    porMotivo: data.por_motivo,
+  }
 }
 
 export async function definirEstadoViatura(veiculoId: string, estado: 'LIVRE' | 'OFICINA'): Promise<true> {

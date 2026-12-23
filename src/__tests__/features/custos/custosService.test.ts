@@ -251,6 +251,13 @@ describe('custoConsolidado', () => {
       .rejects.toMatchObject({ message: 'rpc error' })
   })
 
+  it('traz o custo da oficina imputado à obra (0 numa BD sem a categoria)', async () => {
+    setupConsolidado({ ...RPC_ZERO, oficina: 345.5, total: 345.5 })
+    expect((await custoConsolidado('obra-1', '2026-01-01', '2026-12-31')).oficina).toBe(345.5)
+    setupConsolidado(RPC_ZERO)
+    expect((await custoConsolidado('obra-1', '2026-01-01', '2026-12-31')).oficina).toBe(0)
+  })
+
   it('período sem movimentos retorna zeros (não null nem erro)', async () => {
     setupConsolidado(RPC_ZERO)
 

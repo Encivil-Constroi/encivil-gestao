@@ -24,6 +24,9 @@ vi.mock('@/features/frota/hooks/useFrota', () => ({
 vi.mock('@/features/frota/services/frotaService', () => ({ urlFotoChecklist: (k: string) => k }))
 vi.mock('@/features/frota/lib/fotosFrota', () => ({ urlFotoDocumento: () => null }))
 vi.mock('@/features/frota/hooks/useManutencao', () => ({
+  useOficinaEmCurso: () => ({ entradas: [], loading: false, error: null, reload: () => {} }),
+  useEntrarOficina: () => ({ entrar: async () => true, loading: false }),
+  useParagensOficina: () => ({ paragens: null, loading: false, error: null }),
   useDiaDaViatura: () => ({ dia: { manutencoes: [], edicoes: [] }, loading: false, error: null }),
   useHistoricoManutencoes: () => ({
     linhas: [{

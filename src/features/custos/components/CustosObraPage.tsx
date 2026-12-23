@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useParams } from 'react-router'
 import {
-  Package, Users, Fuel, FileText, HardHat,
+  Package, Users, Fuel, FileText, HardHat, Wrench,
   TrendingUp, TrendingDown, Minus, Download, Pencil, X, Loader2,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -25,6 +25,10 @@ const CATS = [
 ] as const
 
 type CatKey = (typeof CATS)[number]['key']
+
+// Manutenções das viaturas que vieram desta obra para a oficina (ou estavam entregues a ela nesse dia).
+// Não tem orçamento próprio: entra no total e no gráfico.
+const CAT_OFICINA = { label: 'Oficina (viaturas)', icon: Wrench, color: 'text-info', bg: 'bg-info/10' }
 
 // ── Formatação ────────────────────────────────────────────────────────────────
 
@@ -173,14 +177,14 @@ export function CustosObraPage() {
   const handleExport = async () => {
     if (!custo) return
     await exportarXlsx(
-      CATS.map(c => ({
+      CATS.map((c): Record<string, string | number> => ({
         Categoria:  c.label,
         Real:       custo[c.key as CatKey],
         Orcamento:  custo.orcamentos?.[c.key as CatKey] ?? '',
         Desvio:     custo.orcamentos?.[c.key as CatKey] != null
           ? custo[c.key as CatKey] - (custo.orcamentos![c.key as CatKey] ?? 0)
           : '',
-      })),
+      })).concat([{ Categoria: CAT_OFICINA.label, Real: custo.oficina, Orcamento: '', Desvio: '' }]),
       `custos-obra-${obra.name.replace(/\s+/g, '-').toLowerCase()}-${periodo}`,
       'Custos por Obra',
     )
@@ -265,6 +269,20 @@ export function CustosObraPage() {
             </div>
           )
         })}
+        {(loading || (custo?.oficina ?? 0) > 0) && (
+          <div className="bg-card rounded-2xl border border-border p-4" data-testid="custo-obra-oficina">
+            <div className="flex items-center gap-2.5 mb-3">
+              <div className={`p-2 rounded-lg ${CAT_OFICINA.bg} shrink-0`}>
+                <CAT_OFICINA.icon className={`w-4 h-4 ${CAT_OFICINA.color}`} />
+              </div>
+              <span className="text-sm font-medium">{CAT_OFICINA.label}</span>
+            </div>
+            {loading
+              ? <div className="h-7 skeleton rounded-lg w-28" />
+              : <p className="text-xl font-bold tabular-nums">{EUR.format(custo?.oficina ?? 0)}</p>}
+            <p className="text-[11px] text-muted-foreground mt-1">Manutenções das viaturas que trabalhavam nesta obra</p>
+          </div>
+        )}
       </div>
 
       {/* Gráfico */}

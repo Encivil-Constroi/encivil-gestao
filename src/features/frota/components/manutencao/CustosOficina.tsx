@@ -5,9 +5,9 @@ import { toast } from 'sonner'
 import { FiltroChips } from '@/app/components/FiltroChips'
 import { exportarXlsxMultiFolha } from '@/app/lib/exportXlsx'
 import { formatarData } from '@/app/lib/prazoFrota'
-import { useCustosOficina } from '../../hooks/useManutencao'
+import { useCustosOficina, useParagensOficina } from '../../hooks/useManutencao'
 import { hojeIso } from '../../lib/frota'
-import { PERIODOS_CUSTOS, folhasCustosOficina, periodoCustos, type PeriodoCustos } from '../../lib/manutencao'
+import { PERIODOS_CUSTOS, folhasCustosOficina, periodoCustos, rotuloMotivo, type PeriodoCustos } from '../../lib/manutencao'
 import { Seccao, Vazio, botaoSecundario, formatarEuros } from '../ui'
 
 const LIMITE_LINHAS = 5
@@ -58,6 +58,8 @@ export function CustosOficina() {
   const intervalo = useMemo(() => periodoCustos(periodo, hojeIso()), [periodo])
   const { custos, loading, error, reload } = useCustosOficina(intervalo)
   const [aExportar, setAExportar] = useState(false)
+  // null = BD sem as entradas na oficina: a linha dos dias parados não aparece
+  const { paragens } = useParagensOficina(intervalo)
 
   // BD ainda sem a função (migration por aplicar): o bloco simplesmente não existe
   if (custos === null) return null
@@ -66,7 +68,7 @@ export function CustosOficina() {
     if (!custos) return
     setAExportar(true)
     try {
-      await exportarXlsxMultiFolha(folhasCustosOficina(custos, intervalo), `custos_oficina_${intervalo.desde}_${intervalo.ate}`)
+      await exportarXlsxMultiFolha(folhasCustosOficina(custos, intervalo, paragens), `custos_oficina_${intervalo.desde}_${intervalo.ate}`)
     } catch {
       toast.error('Não foi possível exportar o Excel.')
     } finally {
@@ -109,6 +111,14 @@ export function CustosOficina() {
             {custos.faturasViatura != null && custos.faturasViatura > 0 && (
               <p className="text-xs text-muted-foreground mt-1" data-testid="custos-faturas">
                 Para conferir: {formatarEuros(custos.faturasViatura)} em faturas classificadas para viaturas no mesmo período.
+              </p>
+            )}
+            {paragens && paragens.entradas > 0 && (
+              <p className="text-sm text-muted-foreground" data-testid="custos-paragens">
+                <strong className="text-foreground">{paragens.dias} {paragens.dias === 1 ? 'dia' : 'dias'} de viaturas na oficina</strong>
+                {' '}({paragens.entradas} {paragens.entradas === 1 ? 'entrada' : 'entradas'}
+                {paragens.porMotivo.length > 0 && `: ${paragens.porMotivo.map(m => `${rotuloMotivo(m.motivo).toLowerCase()} ${m.dias}`).join(' · ')}`})
+                {paragens.porViatura[0] && <> · mais parada: {paragens.porViatura[0].identificacao ?? paragens.porViatura[0].nome} ({paragens.porViatura[0].dias} {paragens.porViatura[0].dias === 1 ? 'dia' : 'dias'})</>}
               </p>
             )}
             {custos.semCusto > 0 && (

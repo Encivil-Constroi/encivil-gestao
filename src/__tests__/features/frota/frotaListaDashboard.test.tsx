@@ -22,6 +22,7 @@ vi.mock('@/features/frota/hooks/useFrota', () => ({
 }))
 vi.mock('@/features/frota/hooks/useManutencao', () => ({
   useCustosOficina: () => ({ custos: mocks.custos, loading: false, error: null, reload: vi.fn() }),
+  useParagensOficina: () => ({ paragens: null, loading: false, error: null }),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 

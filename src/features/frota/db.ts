@@ -281,6 +281,17 @@ export type CustoViaturaRpc = {
   faturas: { fatura_id: string; fornecedor: string; numero: string | null; data: string; total: number | string }[]
 }
 
+// Entradas e saídas da oficina (20261223090000)
+export type MotivoOficina = 'AVARIA' | 'REVISAO' | 'ACIDENTE' | 'OUTRO'
+export type EntradaOficinaRpc = { id: string; veiculo_id: string; entrada: string; motivo: MotivoOficina | null; nota: string | null }
+export type OficinaEmCursoRow = EntradaOficinaRpc & { obra_id: string | null; obra_nome: string | null; trabalhos: number; dias: number }
+export type ParagensOficinaRpc = {
+  dias: number
+  entradas: number
+  por_viatura: { veiculo_id: string; nome: string; identificacao: string | null; entradas: number; dias: number }[]
+  por_motivo: { motivo: MotivoOficina | null; entradas: number; dias: number }[]
+}
+
 export type FrotaDatabase = {
   __InternalSupabase: { PostgrestVersion: '14.5' }
   public: {
@@ -383,6 +394,10 @@ export type FrotaDatabase = {
       frota_custos_oficina: { Args: { p_desde: string; p_ate: string }; Returns: CustosOficinaRpc }
       frota_custo_viatura: { Args: { p_veiculo_id: string; p_desde: string; p_ate: string }; Returns: CustoViaturaRpc }
       frota_atualizar_oficina: { Args: { p_id: string; p_nome: string; p_ativo: boolean }; Returns: OficinaRow }
+      frota_entrar_oficina: { Args: { p_veiculo_id: string; p_motivo: MotivoOficina; p_nota: string | null }; Returns: EntradaOficinaRpc }
+      frota_atualizar_entrada_oficina: { Args: { p_id: string; p_motivo: MotivoOficina; p_nota: string | null }; Returns: EntradaOficinaRpc }
+      frota_oficina_em_curso: { Args: Record<string, never>; Returns: OficinaEmCursoRow[] }
+      frota_paragens_oficina: { Args: { p_desde: string; p_ate: string; p_veiculo_id?: string | null }; Returns: ParagensOficinaRpc }
       frota_listar_entregas: { Args: { p_veiculo_id?: string | null; p_limite?: number }; Returns: EntregaRow[] }
       atribuir_condutor: {
         Args: { p_veiculo_id: string; p_colaborador_id: string | null; p_desde?: string }

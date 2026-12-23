@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   atribuicoes: [] as unknown[],
   eventos: [] as LinhaTempoRow[],
   definir: vi.fn(async (_id: string, _e: string) => true),
+  entrar: vi.fn(async (_a: unknown) => true),
+  entradas: [] as unknown[],
 }))
 
 vi.mock('@/features/auth/useRole', () => ({ useRole: () => mockUseRole(mocks.role) }))
@@ -42,6 +44,10 @@ vi.mock('@/features/frota/hooks/useFrota', () => ({
 vi.mock('@/features/frota/services/frotaService', () => ({ urlFotoChecklist: (k: string) => k }))
 vi.mock('@/features/frota/lib/fotosFrota', () => ({ urlFotoDocumento: (p: string | null) => (p ? `https://fotos.test/${p}` : null) }))
 vi.mock('@/features/frota/components/manutencao/CustosViatura', () => ({ CustosViatura: () => <section>Custos da oficina</section> }))
+vi.mock('@/features/frota/hooks/useManutencao', () => ({
+  useOficinaEmCurso: () => ({ entradas: mocks.entradas, loading: false, error: null, reload: vi.fn() }),
+  useEntrarOficina: () => ({ entrar: mocks.entrar, loading: false }),
+}))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 import { FichaViaturaPage } from '@/features/frota/components/FichaViaturaPage'
@@ -120,10 +126,26 @@ describe('FichaViaturaPage — botões por permissão e estado', () => {
     expect(mocks.definir).toHaveBeenCalledWith('v1', 'LIVRE')
   })
 
-  it('pôr na oficina chama definir_estado com OFICINA', async () => {
+  it('pôr na oficina pede o motivo (obrigatório) e a nota', async () => {
     abrir()
     await clicar(screen.getByRole('button', { name: /Pôr na oficina/ }))
-    expect(mocks.definir).toHaveBeenCalledWith('v1', 'OFICINA')
+    const dialogo = screen.getByRole('dialog')
+    const confirmar = within(dialogo).getByRole('button', { name: 'Pôr na oficina' })
+    expect(confirmar).toBeDisabled()
+    await clicar(within(dialogo).getByRole('button', { name: 'Avaria' }))
+    fireEvent.change(within(dialogo).getByPlaceholderText(/travões/), { target: { value: ' pneu furado ' } })
+    await clicar(confirmar)
+    expect(mocks.entrar).toHaveBeenCalledWith({ veiculoId: 'v1', motivo: 'AVARIA', nota: 'pneu furado' })
+    expect(mocks.definir).not.toHaveBeenCalledWith('v1', 'OFICINA')
+  })
+
+  it('na oficina mostra há quantos dias, o motivo e a obra de onde veio', () => {
+    comEstado('OFICINA')
+    mocks.entradas = [{ id: 'e1', veiculoId: 'v1', entrada: '2026-12-20', motivo: 'ACIDENTE', nota: null,
+      obraId: 'o1', obraNome: 'Moradia Faro', trabalhos: 0, dias: 3 }]
+    abrir()
+    expect(screen.getByTestId('ficha-entrada-oficina')).toHaveTextContent('Na oficina há 3 dias · Acidente · veio da obra Moradia Faro')
+    mocks.entradas = []
   })
 
   it('QR abre a página de impressão com nome e código codificados', async () => {

@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, act, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { invalidateCache } from '@/app/lib/useAsync'
 
 const mocks = vi.hoisted(() => ({
   role: 'mecanico' as string,
   definir: vi.fn(async () => true as const),
+  entrar: vi.fn(async () => true as const),
+  atualizarEntrada: vi.fn(async () => true as const),
+  emCurso: [] as unknown[] | null,
 }))
 
 vi.mock('@/features/auth/useRole', () => ({
@@ -32,6 +35,9 @@ vi.mock('@/features/frota/hooks/useFrota', () => ({
 }))
 vi.mock('@/features/frota/services/manutencaoService', () => ({
   definirEstadoViatura: mocks.definir,
+  entrarOficina: mocks.entrar,
+  atualizarEntradaOficina: mocks.atualizarEntrada,
+  listarOficinaEmCurso: async () => mocks.emCurso,
   listarHistorico: async () => [],
   listarChecklistsRecentes: async () => [],
   LIMITE_HISTORICO: 2000,
@@ -44,7 +50,10 @@ import { FrotaConfigPage } from '@/features/frota/components/FrotaConfigPage'
 const clicar = (el: Element) => act(async () => { fireEvent.click(el) })
 const abrir = (el: React.ReactNode, caminho = '/frota/manutencao') => render(<MemoryRouter initialEntries={[caminho]}>{el}</MemoryRouter>)
 
-beforeEach(() => { invalidateCache('frota-*'); mocks.role = 'mecanico'; mocks.definir.mockClear() })
+beforeEach(() => {
+  invalidateCache('frota-*'); mocks.role = 'mecanico'; mocks.emCurso = []
+  mocks.definir.mockClear(); mocks.entrar.mockClear(); mocks.atualizarEntrada.mockClear()
+})
 afterEach(cleanup)
 
 describe('Manutenção — em oficina e a vencer', () => {
@@ -64,12 +73,48 @@ describe('Manutenção — em oficina e a vencer', () => {
     expect(links.map(l => l.getAttribute('href'))).toContain('/frota/manutencao/nova?viatura=c')
   })
 
-  it('tira da oficina e põe em oficina pelo estado operacional', async () => {
+  it('tira da oficina; pôr em oficina pede o motivo', async () => {
     abrir(<ManutencaoPage />)
     await clicar(screen.getByRole('button', { name: 'Tirar da oficina' }))
     expect(mocks.definir).toHaveBeenLastCalledWith('a', 'LIVRE')
     await clicar(screen.getAllByRole('button', { name: 'Pôr em oficina' })[0])
-    expect(mocks.definir).toHaveBeenLastCalledWith('c', 'OFICINA')
+    const dialogo = screen.getByRole('dialog')
+    expect(within(dialogo).getByText('Pôr CC-CC-CC na oficina')).toBeInTheDocument()
+    await clicar(within(dialogo).getByRole('button', { name: 'Revisão' }))
+    await clicar(within(dialogo).getByRole('button', { name: 'Pôr na oficina' }))
+    expect(mocks.entrar).toHaveBeenCalledWith({ veiculoId: 'c', motivo: 'REVISAO', nota: null })
+  })
+
+  it('na oficina: há quantos dias, motivo, obra de origem, nota e trabalhos registados', async () => {
+    mocks.emCurso = [{ id: 'e1', veiculoId: 'a', entrada: '2026-12-18', motivo: 'AVARIA', nota: 'travões a chiar',
+      obraId: 'o1', obraNome: 'Moradia Faro', trabalhos: 1, dias: 5 }]
+    abrir(<ManutencaoPage />)
+    const info = await screen.findByTestId('entrada-oficina-a')
+    expect(info).toHaveTextContent('há 5 dias')
+    expect(info).toHaveTextContent('Avaria')
+    expect(info).toHaveTextContent('veio da obra Moradia Faro')
+    expect(info).toHaveTextContent('1 trabalho registado')
+    expect(info).toHaveTextContent('“travões a chiar”')
+    expect(screen.getByRole('link', { name: /Registar o que foi feito/ })).toHaveAttribute('href', '/frota/manutencao/nova?viatura=a')
+  })
+
+  it('entrada sem motivo (devolução para oficina): o mecânico indica-o ali mesmo', async () => {
+    mocks.emCurso = [{ id: 'e1', veiculoId: 'a', entrada: '2026-12-23', motivo: null, nota: null,
+      obraId: null, obraNome: null, trabalhos: 0, dias: 0 }]
+    abrir(<ManutencaoPage />)
+    const seletor = await screen.findByLabelText('Motivo de AA-AA-AA')
+    expect(screen.getByTestId('entrada-oficina-a')).toHaveTextContent('entrou hoje')
+    await act(async () => { fireEvent.change(seletor, { target: { value: 'ACIDENTE' } }) })
+    expect(mocks.atualizarEntrada).toHaveBeenCalledWith({ id: 'e1', motivo: 'ACIDENTE', nota: null })
+  })
+
+  it('quem só consulta vê o motivo por indicar sem o poder mudar', async () => {
+    mocks.role = 'leitura'
+    mocks.emCurso = [{ id: 'e1', veiculoId: 'a', entrada: '2026-12-23', motivo: null, nota: null,
+      obraId: null, obraNome: null, trabalhos: 0, dias: 0 }]
+    abrir(<ManutencaoPage />)
+    expect(await screen.findByText('Motivo por indicar')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Motivo de AA-AA-AA')).not.toBeInTheDocument()
   })
 
   it('quem só consulta vê a lista mas não as ações', () => {

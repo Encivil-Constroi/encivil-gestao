@@ -25,7 +25,7 @@
 | **Seg 21/12** ✅ | **Manhã — custos da oficina na Frota** (commit `9efa38a`): RPC de resumo (total do período, por viatura e por tipo de intervenção), bloco em € na Visão geral com filtro por período, "hoje" da Frota pelo dia de Lisboa. Migration `20261221090000` **aplicada**.<br>**Tarde — reforma da oficina** (commit `5732e42`, ver secção abaixo): lista de oficinas, nº e foto da fatura, peças do armazém com saída de stock e custo automático, destino **Viatura** nas Faturas, custos = serviço externo + peças. Migration `20261221120000` **por aplicar** | Testes de BD (PGlite): 8 + 16 (papéis, período vazio = 0, sem corte nas 1000 linhas, stock nunca negativo, transação tudo-ou-nada). Suite completa 3849 testes ✅, fuso do Brasil 2364 ✅, typecheck, lint, build e Edge Functions ✅. CI verde nos 2 commits. Site publicado |
 | **Ter 22/12** ✅ | **Validar a reforma com uso real e fechar falhas:** migration `20261221120000` **aplicada**; percorrer os 4 fluxos (oficina própria com peça → stock desce; oficina externa com nº e foto da fatura; linha de fatura classificada como Viatura; valores na Visão geral). Corrigir o que aparecer. **Custo total na ficha da viatura** ✅: bloco "Custos da oficina" (últimos 12 meses, serviço externo + peças) e ficha impressa com o custo de cada manutenção já com as peças | Fluxos na app: 2 testados com dados reais ✅ (oficina externa com fatura, oficina própria). Código: 10 testes novos; suite 3859 ✅, fuso do Brasil 2374 ✅, typecheck, lint e build ✅ |
 | **Ter 22/12 (tarde)** ✅ | **Pente fino da Frota** (adiantado de 23/12): (1) oficina própria sem peças mostra "Sem custo (oficina própria)" em vez de "—"; (2) página **Oficinas** em Configuração (acrescentar, renomear, desativar; a própria não se desativa; alterações só pela função); (3) **Exportar Excel** dos custos na Visão geral; (4) **custo total da viatura** na ficha e na ficha impressa: oficina + combustível e **custo por km/hora**; (5) **faturas classificadas para a viatura** na ficha, para conferir. Migration `20261222090000` **por aplicar** | Teste de BD novo (12 casos: papéis, oficina própria, leituras do período, faturas da viatura). Suite 3892 ✅, fuso do Brasil 2397 ✅, typecheck, lint e build ✅ |
-| **Qua 23/12** | Aplicar `20261222090000` e conferir na app: página Oficinas (juntar nomes repetidos desativando o duplicado), ficha de uma viatura com abastecimentos (custo por km), Excel da Visão geral. Corrigir o que aparecer. **Oficina nos custos da obra** se a decisão 2 for "sim": categoria "Frota / oficina" em `custos_consolidados_por_obra` e no ecrã de custos da obra, incluída no Excel | App aberta com dados reais. Teste de BD: manutenção numa viatura entregue à obra conta, viatura livre não conta, datas nos limites |
+| **Qua 23/12** ✅ | `20261222090000` aplicada a 22/12 à noite. **Controlo da oficina própria** (decisão do utilizador: só uso interno; a oficina como negócio fica para depois): **entradas e saídas da oficina** com motivo, nota e obra de origem (também pela devolução "para oficina"); "há N dias" e "Registar o que foi feito" na vista do mecânico; **dias parados** na Visão geral, na ficha e no Excel; **custo da oficina na obra** (categoria "Oficina (viaturas)": obra de onde a viatura veio para a oficina). Migration `20261223090000` **por aplicar** | Teste de BD novo (14 casos: entrar/sair, devolução para oficina, permissões, dias parados, custo na obra, migration idempotente) |
 | **Qui 24/12** | Fecho: documentação (`docs/18-frota.md`, custos), corrida completa também no fuso do Brasil, publicação e entrega das migrations do dia 23 com a ordem de aplicação e o que testar. Resumo da semana à direção | CI verde no GitHub e resumo da semana |
 | **Seg 04/01** | Aplicar as migrations em falta, recolher feedback das equipas e corrigir. Próximos candidatos: o que ficar de 23/12; mão de obra repartida quando há 2 obras no mesmo dia; backup automático da BD | — |
 
@@ -49,7 +49,7 @@ Tudo numa transação: se uma peça falhar (por exemplo, sem stock), nada fica g
 Limites conhecidos: as peças gravadas não se editam (corrige-se com uma entrada de acerto no armazém); artigos sem custo
 unitário contam 0 € (o formulário avisa).
 
-## Ponto de situação (atualizado a 22/12)
+## Ponto de situação (atualizado a 23/12)
 
 | Item | Estado |
 |---|---|
@@ -57,8 +57,11 @@ unitário contam 0 € (o formulário avisa).
 | Reforma da oficina (oficinas, fatura, peças, destino Viatura) | ✅ publicada e migration aplicada (22/12) · ⏳ fluxos com uso real |
 | Custo total na ficha da viatura (e ficha impressa) | ✅ 22/12 — oficina + combustível, custo por km/hora, faturas da viatura · ⏳ migration `20261222090000` por aplicar |
 | Oficina própria "Sem custo", página Oficinas, Excel dos custos | ✅ 22/12 · ⏳ mesma migration |
-| Oficina nos custos da obra | ⏳ à espera da decisão 2 |
-| Decisões 1 e 2 da direção | ⏳ por responder |
+| Migration `20261222090000` (custos por viatura, oficinas) | ✅ aplicada a 22/12 |
+| Entradas/saídas da oficina, dias parados | ✅ 23/12 · ⏳ migration `20261223090000` por aplicar |
+| Oficina nos custos da obra | ✅ 23/12 (decidido pelo utilizador: obra de onde a viatura veio) · ⏳ mesma migration |
+| Decisões 1 e 2 da direção | decisão 2 tomada pelo utilizador a 23/12; a confirmar com o Antonio |
+| Aviso de avaria pelo condutor (telemóvel) | ⏳ 04/01 (mexe nas permissões do motorista) |
 
 ## Regras que se mantêm
 

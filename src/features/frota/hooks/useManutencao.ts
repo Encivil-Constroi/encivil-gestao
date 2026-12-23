@@ -5,6 +5,7 @@ import {
   listarHistorico, carregarDia, carregarManutencao, carregarContextoViatura, editarManutencao,
   definirEstadoViatura, listarChecklistsRecentes, custosOficina,
   listarOficinas, criarOficina, atualizarOficina, custoViatura, listarPecasDisponiveis, registarPassagem, editarOficinaFatura,
+  listarOficinaEmCurso, entrarOficina, atualizarEntradaOficina, paragensOficina,
 } from '../services/manutencaoService'
 
 const INVALIDA_FROTA = ['frota-*', 'alertas-*']
@@ -23,6 +24,30 @@ export function useCustoViatura(veiculoId: string, p: { desde: string; ate: stri
     { cacheKey: `frota-custo-viatura-${veiculoId}-${p.desde}-${p.ate}`, cacheTtl: 30_000,
       errorMsg: 'Não foi possível carregar os custos da viatura' })
   return { custo: data, loading, error, reload }
+}
+
+// Entradas e saídas da oficina: undefined = a carregar; null = BD ainda sem a migration
+export function useOficinaEmCurso() {
+  const { data, loading, error, reload } = useAsync(listarOficinaEmCurso, [],
+    { cacheKey: 'frota-oficina-em-curso', cacheTtl: 15_000, errorMsg: 'Não foi possível carregar as entradas na oficina' })
+  return { entradas: data, loading, error, reload }
+}
+
+export function useParagensOficina(p: { desde: string; ate: string; veiculoId?: string | null }) {
+  const { data, loading, error } = useAsync(() => paragensOficina(p), [p.desde, p.ate, p.veiculoId ?? ''],
+    { cacheKey: `frota-oficina-paragens-${p.veiculoId ?? 'todas'}-${p.desde}-${p.ate}`, cacheTtl: 30_000,
+      errorMsg: 'Não foi possível carregar os dias na oficina' })
+  return { paragens: data, loading, error }
+}
+
+export function useEntrarOficina() {
+  const { mutate, loading } = useMutation(entrarOficina, 'Erro ao pôr na oficina', { invalidates: INVALIDA_FROTA })
+  return { entrar: async (a: Parameters<typeof entrarOficina>[0]) => (await mutate(a)) === true, loading }
+}
+
+export function useAtualizarEntradaOficina() {
+  const { mutate, loading } = useMutation(atualizarEntradaOficina, 'Erro ao guardar o motivo', { invalidates: INVALIDA_FROTA })
+  return { atualizar: async (a: Parameters<typeof atualizarEntradaOficina>[0]) => (await mutate(a)) === true, loading }
 }
 
 export function useHistoricoManutencoes(f: { veiculoId: string | null; desde: string; ate: string }) {

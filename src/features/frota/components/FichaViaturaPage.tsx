@@ -22,6 +22,9 @@ import { BadgeSeveridade, BadgeEstado, Seccao, Vazio, botaoPrimario, botaoSecund
 import { BadgeEstadoViatura, BadgeDocumento, IconeTipoViatura } from './estado'
 import { VisorDocumento } from './VisorDocumento'
 import { CustosViatura } from './manutencao/CustosViatura'
+import { EntrarOficina } from './manutencao/EntrarOficina'
+import { useOficinaEmCurso } from '../hooks/useManutencao'
+import { rotuloMotivo, textoHaDias } from '../lib/manutencao'
 
 const LIMITE_INICIAL = 25
 
@@ -85,6 +88,8 @@ export function FichaViaturaPage() {
   const [filtro, setFiltro] = useState<FiltroTempo>('TODOS')
   const [mostrarTudo, setMostrarTudo] = useState(false)
   const [visor, setVisor] = useState<{ titulo: string; subtitulo?: string; url: string } | null>(null)
+  const [aPorNaOficina, setAPorNaOficina] = useState(false)
+  const { entradas } = useOficinaEmCurso()
 
   const prazos = useMemo(() => {
     if (!ficha) return []
@@ -119,9 +124,11 @@ export function FichaViaturaPage() {
     '_blank',
   )
 
+  const entradaOficina = estado === 'OFICINA' ? entradas?.find(e => e.veiculoId === viatura.id) : undefined
+
   const alternarOficina = async () => {
-    const alvo = estado === 'OFICINA' ? 'LIVRE' : 'OFICINA'
-    if (await definir(viatura.id, alvo)) toast.success(alvo === 'OFICINA' ? 'Viatura na oficina.' : 'Viatura de novo disponível.')
+    if (estado !== 'OFICINA') { setAPorNaOficina(true); return }
+    if (await definir(viatura.id, 'LIVRE')) toast.success('Viatura de novo disponível.')
   }
 
   return (
@@ -151,6 +158,10 @@ export function FichaViaturaPage() {
         }
       />
 
+      {aPorNaOficina && (
+        <EntrarOficina veiculoId={viatura.id} nome={rotuloViatura(viatura)} aberto aoFechar={() => setAPorNaOficina(false)} />
+      )}
+
       <section className="bg-card rounded-2xl border border-border p-4 space-y-3">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -158,6 +169,12 @@ export function FichaViaturaPage() {
           </div>
           <div className="flex-1 min-w-0 space-y-1">
             <BadgeEstadoViatura estado={estado} />
+            {entradaOficina && (
+              <p className="text-xs text-muted-foreground" data-testid="ficha-entrada-oficina">
+                Na oficina {textoHaDias(entradaOficina.dias)} · {rotuloMotivo(entradaOficina.motivo)}
+                {entradaOficina.obraNome ? ` · veio da obra ${entradaOficina.obraNome}` : ''}
+              </p>
+            )}
             <p className="text-sm flex items-center gap-1.5 flex-wrap">
               <User className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
               {atual

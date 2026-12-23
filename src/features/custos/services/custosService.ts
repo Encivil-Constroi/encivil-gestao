@@ -60,6 +60,8 @@ export type CustoConsolidado = {
   combustivel:     number
   fornecedores:    number
   subempreiteiros: number
+  // Oficina das viaturas imputada à obra (20261223090000); 0 numa BD sem a categoria. Sem orçamento próprio.
+  oficina:         number
   total:           number
   orcamentos?:     OrcamentosObra & { total?: number }
 }
@@ -88,7 +90,7 @@ export async function custoConsolidado(
 
   const r = rpcRes.data as {
     materiais: number; combustivel: number; mao_de_obra: number
-    fornecedores: number; subempreiteiros: number; total: number
+    fornecedores: number; subempreiteiros: number; oficina?: number; total: number
   }
   const o = (obraRes.data ?? {}) as {
     orcamento_materiais?:       number | null
@@ -121,6 +123,7 @@ export async function custoConsolidado(
     combustivel:     Number(r.combustivel),
     fornecedores:    Number(r.fornecedores),
     subempreiteiros: Number(r.subempreiteiros),
+    oficina:         Number(r.oficina ?? 0),
     total:           Number(r.total),
     orcamentos:      temAlgumOrcamento ? orcamentos : undefined,
   }

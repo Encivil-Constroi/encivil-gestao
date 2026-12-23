@@ -8,9 +8,12 @@ const mocks = vi.hoisted(() => ({
   loading: false,
   error: null as string | null,
   pedidos: [] as { veiculoId: string; desde: string; ate: string }[],
+  pedidosParagens: [] as unknown[],
+  paragens: null as { dias: number; entradas: number; porViatura: []; porMotivo: [] } | null,
 }))
 
 vi.mock('@/features/frota/hooks/useManutencao', () => ({
+  useParagensOficina: (p: unknown) => { mocks.pedidosParagens.push(p); return { paragens: mocks.paragens, loading: false, error: null } },
   useCustoViatura: (veiculoId: string, p: { desde: string; ate: string }) => {
     mocks.pedidos.push({ veiculoId, ...p })
     return { custo: mocks.custo, loading: mocks.loading, error: mocks.error, reload: vi.fn() }
@@ -37,7 +40,7 @@ function abrir() {
 }
 
 describe('CustosViatura (ficha da viatura)', () => {
-  beforeEach(() => { mocks.custo = undefined; mocks.loading = false; mocks.error = null; mocks.pedidos = [] })
+  beforeEach(() => { mocks.custo = undefined; mocks.loading = false; mocks.error = null; mocks.pedidos = []; mocks.pedidosParagens = []; mocks.paragens = null })
   afterEach(cleanup)
 
   it('pede os custos desta viatura nos últimos 12 meses', () => {
@@ -54,6 +57,14 @@ describe('CustosViatura (ficha da viatura)', () => {
     expect(divisao).toMatch(/Peças do armazém 30,50/)
     expect(euros(screen.getByTestId('custo-viatura-combustivel').textContent)).toMatch(/149,50.*100 litros/)
     expect(euros(screen.getByTestId('custo-viatura-unidade').textContent)).toMatch(/0,30 €\/km.*1000 km/)
+  })
+
+  it('mostra os dias na oficina desta viatura nos 12 meses', () => {
+    mocks.custo = base
+    mocks.paragens = { dias: 6, entradas: 2, porViatura: [], porMotivo: [] }
+    abrir()
+    expect(mocks.pedidosParagens.at(-1)).toEqual({ veiculoId: 'v1', desde: '2025-12-23', ate: '2026-12-22' })
+    expect(screen.getByTestId('custo-viatura-paragens')).toHaveTextContent('Dias na oficina6 dias2 entradas')
   })
 
   it('máquina: custo por hora', () => {

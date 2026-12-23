@@ -1,6 +1,6 @@
 import { formatarData } from '@/app/lib/prazoFrota'
 import { hojeIso } from './frota'
-import type { HistoricoManutencaoRow } from '../db'
+import type { HistoricoManutencaoRow, MotivoOficina } from '../db'
 
 // Valor do filtro/seleção para trabalhos avulsos (sem item do catálogo)
 export const TIPO_OUTRO = '__outro'
@@ -118,6 +118,28 @@ export function custoPorUnidade(total: number, inicio: number | null, fim: numbe
   return total / (fim - inicio)
 }
 
+export const MOTIVOS_OFICINA: readonly { valor: MotivoOficina; rotulo: string }[] = [
+  { valor: 'AVARIA', rotulo: 'Avaria' },
+  { valor: 'REVISAO', rotulo: 'Revisão' },
+  { valor: 'ACIDENTE', rotulo: 'Acidente' },
+  { valor: 'OUTRO', rotulo: 'Outro' },
+]
+
+// Devolução "para oficina" e site antigo abrem a entrada sem motivo: o mecânico indica-o depois
+export function rotuloMotivo(m: MotivoOficina | null): string {
+  return MOTIVOS_OFICINA.find(x => x.valor === m)?.rotulo ?? 'Motivo por indicar'
+}
+
+export function textoHaDias(dias: number): string {
+  if (dias <= 0) return 'entrou hoje'
+  return dias === 1 ? 'há 1 dia' : `há ${dias} dias`
+}
+
+type ParagensParaExcel = {
+  dias: number
+  porViatura: { nome: string; identificacao: string | null; entradas: number; dias: number }[]
+}
+
 type CustosParaExcel = {
   total: number; intervencoes: number; semCusto: number
   externo: number | null; pecas: number | null; faturasViatura: number | null
@@ -125,7 +147,9 @@ type CustosParaExcel = {
   porTipo: { itemId?: string | null; rotulo: string; total: number; intervencoes: number }[]
 }
 
-export function folhasCustosOficina(c: CustosParaExcel, p: Periodo): { nome: string; linhas: Record<string, unknown>[] }[] {
+export function folhasCustosOficina(
+  c: CustosParaExcel, p: Periodo, paragens?: ParagensParaExcel | null,
+): { nome: string; linhas: Record<string, unknown>[] }[] {
   const resumo: { Indicador: string; Valor: unknown }[] = [
     { Indicador: 'Período', Valor: `${formatarData(p.desde)} a ${formatarData(p.ate)}` },
     { Indicador: 'Total (€)', Valor: c.total },
@@ -135,13 +159,20 @@ export function folhasCustosOficina(c: CustosParaExcel, p: Periodo): { nome: str
   }
   resumo.push({ Indicador: 'Intervenções', Valor: c.intervencoes }, { Indicador: 'Sem custo indicado', Valor: c.semCusto })
   if (c.faturasViatura != null) resumo.push({ Indicador: 'Faturas classificadas para viaturas (€)', Valor: c.faturasViatura })
-  return [
+  if (paragens) resumo.push({ Indicador: 'Dias na oficina', Valor: paragens.dias })
+  const folhas: { nome: string; linhas: Record<string, unknown>[] }[] = [
     { nome: 'Resumo', linhas: resumo },
     { nome: 'Por viatura', linhas: c.porViatura.map(v => ({
       'Matrícula': v.identificacao ?? '', 'Viatura/Máquina': v.nome, 'Intervenções': v.intervencoes, 'Custo (€)': v.total,
     })) },
     { nome: 'Por tipo', linhas: c.porTipo.map(t => ({ 'Tipo de intervenção': t.rotulo, 'Intervenções': t.intervencoes, 'Custo (€)': t.total })) },
   ]
+  if (paragens) {
+    folhas.push({ nome: 'Dias na oficina', linhas: paragens.porViatura.map(v => ({
+      'Matrícula': v.identificacao ?? '', 'Viatura/Máquina': v.nome, 'Entradas': v.entradas, 'Dias na oficina': v.dias,
+    })) })
+  }
+  return folhas
 }
 
 // Dias do mais recente para o mais antigo; dentro do dia, a ordem recebida (mais recente primeiro)

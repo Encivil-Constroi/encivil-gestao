@@ -46,7 +46,8 @@ describe('A3-02 — custos consolidados descontam devoluções', () => {
     await mov(armazem, produto, 'OBRA', 10, obra)
     await mov(armazem, produto, 'DEVOLUCAO_OBRA', 4, obra)
     const j = (await q1(admin, `SELECT public.custos_consolidados_por_obra($1, '2000-01-01', '2100-12-31') AS j`, [obra])).j
-    expect(Object.keys(j).sort()).toEqual(['combustivel', 'fornecedores', 'mao_de_obra', 'materiais', 'subempreiteiros', 'total'])
+    // 20261223090000 acrescentou "oficina" (custo da oficina imputado à obra)
+    expect(Object.keys(j).sort()).toEqual(['combustivel', 'fornecedores', 'mao_de_obra', 'materiais', 'oficina', 'subempreiteiros', 'total'])
     expect(Number(j.materiais)).toBe(30)
     expect(Number(j.total)).toBe(30)
   })

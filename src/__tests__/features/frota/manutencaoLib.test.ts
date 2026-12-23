@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  TIPO_OUTRO, filtrarHistorico, periodoCustos, custoLinha, resumoCustos, rotuloSemCusto, custoPorUnidade, folhasCustosOficina, temCusto, PERIODOS_CUSTOS, agruparPorDia, totalCusto, diferencas, periodoMes, periodoAno, linhasExportacao, formatarLeitura,
+  TIPO_OUTRO, filtrarHistorico, periodoCustos, custoLinha, resumoCustos, rotuloSemCusto, custoPorUnidade, folhasCustosOficina, temCusto, PERIODOS_CUSTOS, agruparPorDia, totalCusto, diferencas, periodoMes, periodoAno, linhasExportacao, formatarLeitura, MOTIVOS_OFICINA, rotuloMotivo, textoHaDias,
 } from '@/features/frota/lib/manutencao'
 import type { HistoricoManutencaoRow } from '@/features/frota/db'
 
@@ -193,5 +193,34 @@ describe('folhasCustosOficina (Excel da Visão geral)', () => {
       total: 10, intervencoes: 1, semCusto: 0, externo: null, pecas: null, faturasViatura: null, porViatura: [], porTipo: [],
     }, { desde: '2026-12-01', ate: '2026-12-22' })
     expect(resumo.linhas.map(l => l.Indicador)).toEqual(['Período', 'Total (€)', 'Intervenções', 'Sem custo indicado'])
+  })
+})
+
+describe('entradas na oficina', () => {
+  it('rótulos dos motivos, com "por indicar" para as entradas sem motivo', () => {
+    expect(MOTIVOS_OFICINA.map(m => m.rotulo)).toEqual(['Avaria', 'Revisão', 'Acidente', 'Outro'])
+    expect(rotuloMotivo('ACIDENTE')).toBe('Acidente')
+    expect(rotuloMotivo(null)).toBe('Motivo por indicar')
+  })
+
+  it('há quantos dias está na oficina', () => {
+    expect(textoHaDias(0)).toBe('entrou hoje')
+    expect(textoHaDias(1)).toBe('há 1 dia')
+    expect(textoHaDias(12)).toBe('há 12 dias')
+  })
+
+  it('o Excel ganha os dias na oficina quando há paragens', () => {
+    const base = { total: 10, intervencoes: 1, semCusto: 0, externo: 10, pecas: 0, faturasViatura: null,
+      porViatura: [], porTipo: [] }
+    const paragens = { dias: 7, entradas: 2,
+      porViatura: [{ veiculoId: 'v1', nome: 'Carrinha', identificacao: '11-AA-11', entradas: 2, dias: 7 }],
+      porMotivo: [{ motivo: 'AVARIA' as const, entradas: 1, dias: 5 }, { motivo: null, entradas: 1, dias: 2 }] }
+    const folhas = folhasCustosOficina(base, { desde: '2026-12-01', ate: '2026-12-23' }, paragens)
+    expect(folhas.map(f => f.nome)).toEqual(['Resumo', 'Por viatura', 'Por tipo', 'Dias na oficina'])
+    expect(folhas[0].linhas).toContainEqual({ Indicador: 'Dias na oficina', Valor: 7 })
+    expect(folhas[3].linhas).toEqual([
+      { 'Matrícula': '11-AA-11', 'Viatura/Máquina': 'Carrinha', 'Entradas': 2, 'Dias na oficina': 7 },
+    ])
+    expect(folhasCustosOficina(base, { desde: '2026-12-01', ate: '2026-12-23' }).map(f => f.nome)).toHaveLength(3)
   })
 })
